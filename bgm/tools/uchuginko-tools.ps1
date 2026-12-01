@@ -67,9 +67,11 @@ function 神殿完成 {
 #     宇宙音源 1107 -長さ 09:00:00          （土曜の9時間）
 #     宇宙音源 1119 1120 -新曲 1116ゆったり_   （名前が「1116ゆったり_」で始まる新曲を時間で約55%混ぜる。-割合 0.6 で6割）
 #     2026-11-30から：曲と曲のあいだに3秒の静かな間（-間 0 でなし）、音量は自動で5dB下げる（-音量 0 で下げない）。時刻表も間を足して計算
+#     2026-12-01から：1曲ずつ、はじめ3秒フェードイン・終わり3秒フェードアウト（-フェード 0 でなし）。
+#       フェード済みの曲は 制作\_フェード3秒 にためて次から使い回す（初回だけ時間がかかる。元の曲は変えない）
 function 宇宙音源 {
   [CmdletBinding(PositionalBinding = $false)]
-  param([Parameter(Mandatory, Position = 0, ValueFromRemainingArguments)][string[]]$日付, [string]$ライブ = "", [string]$長さ = "03:33:33", [string]$新曲 = "", [double]$割合 = 0.55, [double]$間 = 3, [double]$音量 = -5)
+  param([Parameter(Mandatory, Position = 0, ValueFromRemainingArguments)][string[]]$日付, [string]$ライブ = "", [string]$長さ = "03:33:33", [string]$新曲 = "", [double]$割合 = 0.55, [double]$間 = 3, [double]$音量 = -5, [double]$フェード = 3)
   if ($長さ -notmatch '^\d+:\d\d:\d\d$') { Write-Host "長さは 03:33:33 の形で書いてください（いま：$長さ）" -ForegroundColor Red; return }
   $all = @(Get-ChildItem -LiteralPath "$UBDesk\IDチェック済み", "$UBDesk\IDチェック済み金庫" -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\.(mp3|m4a|wav)$' })
   if ($all.Count -lt 10) { Write-Host "曲が $($all.Count) 曲しかありません。デスクトップの「IDチェック済み」「IDチェック済み金庫」を確認してください" -ForegroundColor Red; return }
@@ -85,7 +87,23 @@ function 宇宙音源 {
     if (-not (Test-Path -LiteralPath $sil)) { ffmpeg -hide_banner -loglevel error -f lavfi -i "anullsrc=r=${sr}:cl=stereo" -t $間 -c:a libmp3lame -b:a 192k -y $sil }
     $one += $間 * $all.Count
   }
-  Write-Host ("曲数：{0}　全曲1周：{1:hh\:mm\:ss}（曲のあいだの間 {2}秒・音量 {3}dB）" -f $all.Count, [TimeSpan]::FromSeconds($one), $間, $音量) -ForegroundColor Cyan
+  $src = @{}; foreach ($f in $all) { $src[$f.FullName] = $f.FullName }
+  if ($フェード -gt 0) {
+    if (-not $sr) { $sr = (ffprobe -v error -select_streams a:0 -show_entries stream=sample_rate -of csv=p=0 "$($all[0].FullName)").Trim(); if (-not $sr) { $sr = "48000" } }
+    $FD = "$UBDesk\制作\_フェード${フェード}秒"; New-Item -ItemType Directory -Force $FD | Out-Null
+    $k = 0
+    foreach ($f in $all) {
+      $out = "$FD\$($f.Directory.Name)__$($f.BaseName).mp3"
+      if (-not (Test-Path -LiteralPath $out) -or (Get-Item -LiteralPath $out).LastWriteTime -lt $f.LastWriteTime) {
+        $k++; Write-Host "フェードを付けています（$k）：$($f.Name)" -ForegroundColor DarkGray
+        $st = [math]::Max(0, $dur[$f.FullName] - $フェード)
+        $af = "afade=t=in:st=0:d=${フェード},afade=t=out:st=$($st.ToString([Globalization.CultureInfo]::InvariantCulture)):d=${フェード}"
+        ffmpeg -hide_banner -loglevel error -i $f.FullName -vn -af $af -ar $sr -ac 2 -c:a libmp3lame -b:a 192k -y $out
+      }
+      $src[$f.FullName] = $out
+    }
+  }
+  Write-Host ("曲数：{0}　全曲1周：{1:hh\:mm\:ss}（曲のあいだの間 {2}秒・音量 {3}dB・フェード {4}秒）" -f $all.Count, [TimeSpan]::FromSeconds($one), $間, $音量, $フェード) -ForegroundColor Cyan
   foreach ($day in $日付) {
     $live = ($day -eq $ライブ)
     $W = "$UBDesk\制作\$day"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
@@ -101,7 +119,7 @@ function 宇宙音源 {
         if ($i -lt $nw.Count -and ($tn -lt $割合 * ($t + 1) -or $od.Count -eq 0)) { $f = $nw[$i]; $i++; $tn += $dur[$f.FullName] }
         elseif ($od.Count -gt 0) { $f = $od[$j % $od.Count]; $j++ }
         else { $f = $nw[$i % $nw.Count]; $i++ }
-        $list += _UBLine $f.FullName
+        $list += _UBLine $src[$f.FullName]
         $tt += "{0:hh\:mm\:ss}  {1}" -f [TimeSpan]::FromSeconds($t), $f.Name
         $t += $dur[$f.FullName]
         if ($sil) { $list += _UBLine $sil; $t += $間 }
@@ -111,7 +129,7 @@ function 宇宙音源 {
       $order = $all | Get-Random -Count $all.Count
       while ($t -lt $end - 1) {
         foreach ($f in $order) {
-          $list += _UBLine $f.FullName
+          $list += _UBLine $src[$f.FullName]
           $tt += "{0:hh\:mm\:ss}  {1}" -f [TimeSpan]::FromSeconds($t), $f.Name
           $t += $dur[$f.FullName]
           if ($sil) { $list += _UBLine $sil; $t += $間 }
