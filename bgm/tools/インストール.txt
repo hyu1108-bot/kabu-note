@@ -92,20 +92,24 @@ function 宇宙音源 {
   $src = @{}; foreach ($f in $all) { $src[$f.FullName] = $f.FullName }
   if ($フェード -gt 0) {
     if (-not $sr) { $sr = (ffprobe -v error -select_streams a:0 -show_entries stream=sample_rate -of csv=p=0 "$($all[0].FullName)").Trim(); if (-not $sr) { $sr = "48000" } }
-    $FD = "$UBDesk\制作\_フェード${フェード}秒"; New-Item -ItemType Directory -Force $FD | Out-Null
+    $FD = "$UBDesk\制作\_フェード${フェード}秒b"  # 12/4：b＝曲の本当の終わりでフェードアウトする版（元の曲の長さの読み違いで音源が短くなっていたため）; New-Item -ItemType Directory -Force $FD | Out-Null
     $k = 0
     foreach ($f in $all) {
       $out = "$FD\$($f.Directory.Name)__$($f.BaseName).mp3"
       if (-not (Test-Path -LiteralPath $out) -or (Get-Item -LiteralPath $out).LastWriteTime -lt $f.LastWriteTime) {
         $k++; Write-Host "フェードを付けています（$k）：$($f.Name)" -ForegroundColor DarkGray
-        $st = [math]::Max(0, $dur[$f.FullName] - $フェード)
-        $af = "afade=t=in:st=0:d=${フェード},afade=t=out:st=$($st.ToString([Globalization.CultureInfo]::InvariantCulture)):d=${フェード}"
+        $af = "afade=t=in:st=0:d=${フェード},areverse,afade=t=in:st=0:d=${フェード},areverse"
         ffmpeg -hide_banner -loglevel error -i $f.FullName -vn -af $af -ar $sr -ac 2 -c:a libmp3lame -b:a 192k -y $out
       }
       $src[$f.FullName] = $out
     }
+    # 時刻表と長さは、実際につなぐファイル（フェード後）の長さで計算する
+    foreach ($f in $all) { $dur[$f.FullName] = _UBDur $src[$f.FullName] }
+    $one = ($dur.Values | Measure-Object -Sum).Sum
+    if ($sil) { $one += (_UBDur $sil) * $all.Count }
   }
   Write-Host ("曲数：{0}　全曲1周：{1:hh\:mm\:ss}（曲のあいだの間 {2}秒・音量 {3}dB・フェード {4}秒）" -f $all.Count, [TimeSpan]::FromSeconds($one), $間, $音量, $フェード) -ForegroundColor Cyan
+  $silDur = $間; if ($sil) { $silDur = _UBDur $sil }
   foreach ($day in $日付) {
     $live = ($day -eq $ライブ)
     $W = "$UBDesk\制作\$day"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
@@ -124,7 +128,7 @@ function 宇宙音源 {
         $list += _UBLine $src[$f.FullName]
         $tt += "{0:hh\:mm\:ss}  {1}" -f [TimeSpan]::FromSeconds($t), $f.Name
         $t += $dur[$f.FullName]
-        if ($sil) { $list += _UBLine $sil; $t += $間 }
+        if ($sil) { $list += _UBLine $sil; $t += $silDur }
       }
       Write-Host ("$day：新曲 {0} 曲・時間で約 {1:P0}" -f [math]::Min($i, $nw.Count), ($tn / $t)) -ForegroundColor Cyan
     } else {
@@ -134,7 +138,7 @@ function 宇宙音源 {
           $list += _UBLine $src[$f.FullName]
           $tt += "{0:hh\:mm\:ss}  {1}" -f [TimeSpan]::FromSeconds($t), $f.Name
           $t += $dur[$f.FullName]
-          if ($sil) { $list += _UBLine $sil; $t += $間 }
+          if ($sil) { $list += _UBLine $sil; $t += $silDur }
           if ($t -ge $end - 1) { break }
         }
       }
