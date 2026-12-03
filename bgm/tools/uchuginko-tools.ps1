@@ -303,4 +303,32 @@ function 曲探し {
   }
 }
 
-Write-Host "宇宙銀行ツールを読み込みました（宇宙音源／宇宙完成／宇宙テロップ／素材一覧／神殿音源／神殿完成／曲探し）" -ForegroundColor DarkYellow
+# チャプター MMDD [-間隔 30] [-時刻表 時刻表_1205b.txt]（2026-12-03追加）
+#   時刻表から、概要欄に貼るチャプター（30分ごと・曲の始まりに合わせる）を作って表示し、チャプター_MMDD.txt に保存する
+function チャプター {
+  param([Parameter(Mandatory)][string]$日付, [int]$間隔 = 30, [string]$時刻表 = "")
+  $W = "$UBDesk\制作\$日付"
+  if ($時刻表) { $f = Get-Item -LiteralPath "$W\$時刻表" }
+  else { $f = Get-ChildItem -LiteralPath $W -Filter "時刻表*.txt" | Sort-Object LastWriteTime | Select-Object -Last 1 }
+  if (-not $f) { Write-Host "$W に時刻表がありません" -ForegroundColor Red; return }
+  $名前 = @("はじまり｜心をゆるめる", "力がぬけていく", "深い眠りへ", "宇宙銀行の窓口で休む", "豊かさに包まれる", "静かな夜の底で", "明け方に向かって", "やさしい目覚めへ", "朝まで安心して", "つづきの眠り")
+  $starts = @()
+  foreach ($line in (Get-Content -LiteralPath $f.FullName -Encoding UTF8)) {
+    if ($line -match '^(\d\d:\d\d:\d\d)\s+') { $starts += (_UBSec $matches[1]) }
+  }
+  $out = @(); $k = 0; $next = 0
+  foreach ($s in $starts) {
+    if ($s -ge $next) {
+      $ts = [TimeSpan]::FromSeconds([math]::Floor($s))
+      if ($k -eq 0) { $ts = [TimeSpan]::Zero }
+      $nm = if ($k -lt $名前.Count) { $名前[$k] } else { "つづきの眠り" }
+      $out += ("{0}:{1:mm\:ss} {2}" -f [int][math]::Floor($ts.TotalHours), $ts, $nm)
+      $k++; $next = $k * $間隔 * 60
+    }
+  }
+  [IO.File]::WriteAllLines("$W\チャプター_$日付.txt", $out, $UBEnc)
+  Write-Host "時刻表：$($f.Name)（下をそのまま概要欄に貼る）" -ForegroundColor Cyan
+  $out
+}
+
+Write-Host "宇宙銀行ツールを読み込みました（宇宙音源／宇宙完成／宇宙テロップ／素材一覧／神殿音源／神殿完成／曲探し／チャプター）" -ForegroundColor DarkYellow
