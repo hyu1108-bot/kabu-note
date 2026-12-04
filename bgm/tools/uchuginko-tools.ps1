@@ -1,4 +1,4 @@
-# 宇宙銀行・成功神殿の作業用コマンド
+﻿# 宇宙銀行・成功神殿の作業用コマンド
 # 使い方は bgm/tools/インストール.txt を見る
 
 $global:UBDesk = "$HOME\Desktop"
@@ -90,7 +90,8 @@ function 宇宙音源 {
   $src = @{}; foreach ($f in $all) { $src[$f.FullName] = $f.FullName }
   if ($フェード -gt 0) {
     if (-not $sr) { $sr = (ffprobe -v error -select_streams a:0 -show_entries stream=sample_rate -of csv=p=0 "$($all[0].FullName)").Trim(); if (-not $sr) { $sr = "48000" } }
-    $FD = "$UBDesk\制作\_フェード${フェード}秒b"  # 12/4：b＝曲の本当の終わりでフェードアウトする版（元の曲の長さの読み違いで音源が短くなっていたため）; New-Item -ItemType Directory -Force $FD | Out-Null
+    $FD = "$UBDesk\制作\_フェード${フェード}秒b"  # 12/4：b＝曲の本当の終わりでフェードアウトする版（元の曲の長さの読み違いで音源が短くなっていたため）
+    New-Item -ItemType Directory -Force $FD | Out-Null
     $k = 0
     foreach ($f in $all) {
       $out = "$FD\$($f.Directory.Name)__$($f.BaseName).mp3"
