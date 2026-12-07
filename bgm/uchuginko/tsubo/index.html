@@ -156,15 +156,15 @@ const ROUNDS=[{n:3,title:"1回目：あとで入れる石を3つ",text:"もし�
               {n:2,title:"3回目：いちばん先に入れる1つを決めます",text:"残りは3つ。どうしても1つしか選べないとしたら、最後まで残したいのはどれですか？残りの2つを選んでください。最後に残る1つが、いちばん先にツボに入れる「大きな石」です。"}];
 let items=[],aside=[],order=[],r=0,sel=new Set(),waiting=false;
 
-function go(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));scrollTo(0,0)}
-function save(){try{localStorage.setItem("uchu_tsubo",JSON.stringify({items,aside,order,r,next:$("next").value}))}catch(e){}}
+function go(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));scrollTo(0,0);if(window.READY)save()}
+function save(){try{localStorage.setItem("uchu_tsubo",JSON.stringify({items,aside,order,r,next:$("next").value,draft:ins.map(v=>v.value),q:[1,2,3].map(k=>$("q"+k).value),scr:(document.querySelector(".screen.on")||{}).id}))}catch(e){}}
 
 const box=$("inputs");
 for(let i=0;i<9;i++){const l=document.createElement("label");l.innerHTML=`<span>${i+1}</span><input maxlength="20">`;box.appendChild(l)}
 const ins=[...box.querySelectorAll("input")];
 const chk=()=>{$("toRound").disabled=ins.some(v=>!v.value.trim());[...$("kw").children].forEach(b=>b.classList.toggle("used",ins.some(v=>v.value.trim()===b.textContent)))};
-ins.forEach(x=>x.addEventListener("input",chk));
-"家族,パートナー,子ども,親,友人,仲間,つながり,ペット,健康,心のゆとり,睡眠,時間,自由,お金,仕事,学び,挑戦,成長,夢,趣味,推し活,旅行,自然,住まい,おいしいごはん,笑顔,感謝,思い出,ひとりの時間,地域・社会".split(",").forEach(w=>{const b=document.createElement("button");b.type="button";b.textContent=w;b.onclick=()=>{const hit=ins.find(v=>v.value.trim()===w);if(hit)hit.value="";else{const e=ins.find(v=>!v.value.trim());if(!e)return;e.value=w}chk()};$("kw").appendChild(b)});
+ins.forEach(x=>x.addEventListener("input",()=>{chk();save()}));
+"家族,パートナー,子ども,親,友人,仲間,つながり,ペット,健康,心のゆとり,睡眠,時間,自由,お金,仕事,学び,挑戦,成長,夢,趣味,推し活,旅行,自然,住まい,おいしいごはん,笑顔,感謝,思い出,ひとりの時間,地域・社会".split(",").forEach(w=>{const b=document.createElement("button");b.type="button";b.textContent=w;b.onclick=()=>{const hit=ins.find(v=>v.value.trim()===w);if(hit)hit.value="";else{const e=ins.find(v=>!v.value.trim());if(!e)return;e.value=w}chk();save()};$("kw").appendChild(b)});
 
 function startRounds(){items=ins.map(v=>v.value.trim());aside=[];order=[];r=0;go("s2");drawRound();save()}
 
@@ -218,7 +218,17 @@ function copySum(){
   const t=`【宇宙銀行｜大きな石の窓口ワーク】\n大きな石：${big}\n中くらいの石：${f(2)}\n小石：${f(1)}\n砂：${f(0)}\n来年の一歩：${$("next").value.trim()}`+[1,2,3].filter(k=>qv(k)).map(k=>`\n${QS[k-1]}：${qv(k)}`).join("");
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>$("copied").textContent="コピーしました").catch(()=>$("copied").textContent="コピーできませんでした");
 }
-function resetAll(){if(!confirm("はじめからやり直しますか？"))return;try{localStorage.removeItem("uchu_tsubo")}catch(e){}ins.forEach(v=>v.value="");$("next").value="";[1,2,3].forEach(k=>$("q"+k).value="");$("toRound").disabled=true;go("s0")}
+function resetAll(){if(!confirm("はじめからやり直しますか？"))return;ins.forEach(v=>v.value="");$("next").value="";[1,2,3].forEach(k=>$("q"+k).value="");chk();window.READY=false;go("s0");try{localStorage.removeItem("uchu_tsubo")}catch(e){}window.READY=true}
+["next","q1","q2","q3"].forEach(id=>$(id).addEventListener("input",save));
+(function restore(){let d;try{d=JSON.parse(localStorage.getItem("uchu_tsubo")||"null")}catch(e){}
+  if(d){(d.draft||[]).forEach((v,i)=>{if(ins[i])ins[i].value=v||""});chk();
+  $("next").value=d.next||"";(d.q||[]).forEach((v,i)=>$("q"+(i+1)).value=v||"");
+  items=d.items||[];aside=d.aside||[];order=d.order||[];r=d.r||0;
+  if(d.scr==="s1")go("s1");
+  else if(d.scr==="s2"&&items.length===9&&r<ROUNDS.length){go("s2");drawRound()}
+  else if((d.scr==="s3"||d.scr==="s4")&&r>=ROUNDS.length&&order.length===3){$("bigOne").textContent="🪨 "+items[bigIdx()];go("s3")}}
+  window.READY=true;
+})();
 </script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "a4ac069cd41b4ae5b1f8d1192129d536"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
