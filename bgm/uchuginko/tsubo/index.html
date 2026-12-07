@@ -121,9 +121,8 @@ textarea{min-height:90px;resize:vertical}
 </section>
 
 <section class="screen" id="s3">
-  <div class="k">あなたの大きな石</div>
-  <h1>来年、いちばん先に<br>入れるもの</h1>
-  <div class="bigstone" id="bigOne"></div>
+  <div class="k">ふりかえり</div>
+  <div class="bigstone" id="bigOne2"></div>
   <div class="box">
     <p><b>ふりかえり</b>（書かなくても大丈夫です）</p>
     <div class="refl">
@@ -135,15 +134,23 @@ textarea{min-height:90px;resize:vertical}
   <p><b>新しい一年に向けて</b></p>
   <p class="muted">この大きな石を、来年いちばん先にツボへ入れるために、やってみたい小さなことを1つ。</p>
   <textarea id="next" placeholder="例：毎週日曜の夜は、家族との時間を先に予定に入れる"></textarea>
-  <button class="warm" onclick="fillJar()">ツボに入れてみる</button>
+  <button onclick="showSum()">まとめを見る</button>
 </section>
 
 <section class="screen" id="s4">
-  <h2>大きな石から入れると……</h2>
+  <div class="k">あなたの大きな石</div>
+  <h1>来年、いちばん先に<br>入れるもの</h1>
+  <div class="bigstone" id="bigOne"></div>
   <div class="box" id="jarBox"></div>
   <p class="quiet" id="jarMsg" style="color:var(--ink);font-size:16px">&nbsp;</p>
-  <div class="box legend" id="legend" style="display:none"></div>
-  <div class="row" id="endBtns" style="display:none"><button class="sub" onclick="copySum()">メモをコピー</button><button class="sub" onclick="resetAll()">はじめから</button></div>
+  <button id="toRefl" style="display:none" onclick="go('s3')">ふりかえりを書く</button>
+</section>
+
+<section class="screen" id="s5">
+  <div class="k">まとめ</div>
+  <h1>あなたのツボ</h1>
+  <div class="box legend" id="legend"></div>
+  <div class="row" id="endBtns"><button class="sub" onclick="copySum()">メモをコピー</button><button class="sub" onclick="resetAll()">はじめから</button></div>
   <p class="copied" id="copied"></p>
   <p class="foot"><a href="../">宇宙銀行の窓口へもどる</a>　／　<a href="https://www.youtube.com/channel/UC3dlft_Coe09A5SvCvmFNeQ" target="_blank" rel="noopener">今夜の音を聴く</a></p>
 </section>
@@ -183,14 +190,14 @@ function setAside(){
   sel.forEach(i=>aside.push(i));order.push([...sel]);
   document.querySelectorAll("#cards .c").forEach((d,i)=>{if(sel.has(i)){d.classList.remove("sel");d.classList.add("side")}});
   r++;waiting=true;sel=new Set();save();
-  if(r>=ROUNDS.length){$("rBtn").disabled=true;setTimeout(()=>{$("bigOne").textContent="🪨 "+items[bigIdx()];go("s3")},1300);return}
+  if(r>=ROUNDS.length){$("rBtn").disabled=true;setTimeout(fillJar,1300);return}
   $("rBtn").disabled=true;setTimeout(drawRound,900);
 }
 const bigIdx=()=>items.findIndex((_,i)=>!aside.includes(i));
 
 /* ツボに入れる：大きな石 → 中くらいの石(3回目) → 小石(2回目) → 砂(1回目) */
 function fillJar(){
-  save();go("s4");$("legend").style.display="none";$("endBtns").style.display="none";
+  go("s4");$("toRefl").style.display="none";$("bigOne").textContent=$("bigOne2").textContent="🪨 "+items[bigIdx()];$("jarMsg").innerHTML="&nbsp;";
   const big=items[bigIdx()],mid=order[2].map(i=>items[i]),small=order[1].map(i=>items[i]),sand=order[0].map(i=>items[i]);
   const esc=t=>t.replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
   const lab=(x,y,t,sz,c="#1c1406")=>`<text x="${x}" y="${y}" font-size="${sz}" text-anchor="middle" fill="${c}" font-weight="bold">${esc(t)}</text>`;
@@ -207,9 +214,14 @@ function fillJar(){
   [0,1,2,3].forEach(k=>setTimeout(()=>{$("d"+k).classList.add("in");$("jarMsg").textContent=msgs[k]},400+k*1500));
   setTimeout(()=>{
     $("jarMsg").innerHTML="<b>9つ ぜんぶ、ツボに入りました。</b><br>大きな石を先に入れれば、ほかの大切なものも、ちゃんと入ります。<br>来年も、豊かさを楽しめる一年になりますように。";
-    $("legend").innerHTML=`<div><b>大きな石</b>${esc(big)}</div><div><b>中くらいの石</b>${esc(mid.join("、"))}</div><div><b>小石</b>${esc(small.join("、"))}</div><div><b>砂</b>${esc(sand.join("、"))}</div><div style="margin-top:6px"><b>来年の一歩</b>${esc($("next").value.trim()||"（未記入）")}</div>`+[1,2,3].filter(k=>qv(k)).map(k=>`<div style="margin-top:4px"><b style="display:block">${QS[k-1]}</b>${esc(qv(k))}</div>`).join("");
-    $("legend").style.display="grid";$("endBtns").style.display="flex";
+    $("toRefl").style.display="block";
   },400+4*1500+400);
+}
+function showSum(){
+  const esc=t=>t.replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+  const big=items[bigIdx()],f=k=>order[k].map(i=>items[i]).join("、");
+  $("legend").innerHTML=`<div><b>大きな石</b>${esc(big)}</div><div><b>中くらいの石</b>${esc(f(2))}</div><div><b>小石</b>${esc(f(1))}</div><div><b>砂</b>${esc(f(0))}</div><div style="margin-top:6px"><b>来年の一歩</b>${esc($("next").value.trim()||"（未記入）")}</div>`+[1,2,3].filter(k=>qv(k)).map(k=>`<div style="margin-top:4px"><b style="display:block">${QS[k-1]}</b>${esc(qv(k))}</div>`).join("");
+  go("s5");
 }
 const qv=k=>$("q"+k).value.trim();
 const QS=["なぜ大きな石だったか","いちばん迷ったもの","いまの気持ち"];
@@ -226,7 +238,10 @@ function resetAll(){if(!confirm("はじめからやり直しますか？"))retur
   items=d.items||[];aside=d.aside||[];order=d.order||[];r=d.r||0;
   if(d.scr==="s1")go("s1");
   else if(d.scr==="s2"&&items.length===9&&r<ROUNDS.length){go("s2");drawRound()}
-  else if((d.scr==="s3"||d.scr==="s4")&&r>=ROUNDS.length&&order.length===3){$("bigOne").textContent="🪨 "+items[bigIdx()];go("s3")}}
+  else if(r>=ROUNDS.length&&order.length===3){
+    if(d.scr==="s3"){$("bigOne").textContent=$("bigOne2").textContent="🪨 "+items[bigIdx()];go("s3")}
+    else if(d.scr==="s5")showSum();
+    else fillJar();}}
   window.READY=true;
 })();
 </script>
