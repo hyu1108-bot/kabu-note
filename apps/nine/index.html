@@ -177,7 +177,7 @@ function setAside(){
   const left=items.length-aside.length,nx=ROUNDS[r].n;
   $("rTitle").textContent=`残りは ${left}つ です`;
   $("rText").textContent=r===ROUNDS.length-1?`次は あとで入れる石を${nx}つ選んで、最後に1つだけ残します。`:`次は あとで入れる石を、さらに${nx}つ選びます。`;
-  $("rWait").textContent="司会の合図があったら、「次へすすむ」を押してください。";
+  $("rWait").textContent="心の準備ができたら、「次へすすむ」を押してください。";
   $("rBtn").textContent="次へすすむ";$("rBtn").disabled=false;$("rBtn").onclick=drawRound;
 }
 const bigIdx=()=>items.findIndex((_,i)=>!aside.includes(i));
