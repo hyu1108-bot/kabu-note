@@ -141,9 +141,9 @@ textarea{min-height:90px;resize:vertical}
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const ROUNDS=[{n:3,title:"1回目：あとで入れる石を3つ",text:"9つの中から、「これは、あとで入れてもいいかな」と思うものを3つ選んでください。選んだ石も、最後にはちゃんとツボに入ります。"},
-              {n:3,title:"2回目：あとで入れる石を、さらに3つ",text:"残った6つの中から、あとで入れるものを3つ選んでください。"},
-              {n:2,title:"3回目：いちばん先に入れる1つを決めます",text:"残った3つの中から、あとで入れるものを2つ選んでください。最後に残る1つが、いちばん先にツボに入れる「大きな石」です。"}];
+const ROUNDS=[{n:3,title:"1回目：あとで入れる石を3つ",text:"もし来年1年、この9つのうち3つに時間を使えないとしたら、どれにしますか？本気で選んでみてください。選んだ石も、最後にはちゃんとツボに入ります。"},
+              {n:3,title:"2回目：あとで入れる石を、さらに3つ",text:"残りは6つ。もし来年、3つしか守れないとしたら？守れない側の3つを選んでください。"},
+              {n:2,title:"3回目：いちばん先に入れる1つを決めます",text:"残りは3つ。どうしても1つしか選べないとしたら、最後まで残したいのはどれですか？残りの2つを選んでください。最後に残る1つが、いちばん先にツボに入れる「大きな石」です。"}];
 let items=[],aside=[],order=[],r=0,sel=new Set(),waiting=false;
 
 function go(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));scrollTo(0,0)}
