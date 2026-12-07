@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>大きな石の窓口ワーク｜宇宙銀行</title>
+<meta name="description" content="来年の豊かさは、入れる順番で決まる。大切なもの9つから、いちばん先に入れる「大きな石」をひとつ見つける窓口ワークです。">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1530">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪨</text></svg>">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;700&family=Noto+Sans+JP:wght@400;500;700&display=swap');
+:root{--bg:#0b1530;--bg2:#1c2c5c;--ink:#f3ead2;--gold:#f6d98a;--gold2:#c99a32;--line:#33457a;--card:rgba(255,255,255,.05);--muted:#b9b09a}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#0b1530}
+body{background:radial-gradient(ellipse at 50% -5%,#2a3d7a 0%,var(--bg2) 30%,var(--bg) 70%) fixed;color:var(--ink);font-family:"Noto Sans JP",sans-serif;min-height:100vh;display:flex;justify-content:center;padding:28px 16px 56px;line-height:1.85}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(1px 1px at 12% 18%,#fff9,transparent),radial-gradient(1px 1px at 68% 9%,#fffa,transparent),radial-gradient(1.6px 1.6px at 86% 34%,#ffd88a,transparent),radial-gradient(1px 1px at 38% 62%,#fff7,transparent),radial-gradient(1px 1px at 8% 78%,#fff8,transparent),radial-gradient(1.4px 1.4px at 92% 82%,#ffd88a,transparent),radial-gradient(1px 1px at 55% 40%,#fff6,transparent)}
+main{position:relative;width:100%;max-width:560px}
+.screen{display:none;flex-direction:column;gap:16px}
+.screen.on{display:flex;animation:fade .6s ease}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}}
+.k{font-size:13px;letter-spacing:.3em;color:#d9b45a;text-align:center}
+h1{font-family:"Shippori Mincho",serif;font-size:27px;text-align:center;color:var(--gold);line-height:1.5;text-shadow:0 0 16px #ffd97a55}
+h2{font-family:"Shippori Mincho",serif;font-size:22px;color:var(--gold)}
+p{font-size:16px}
+b{color:var(--gold)}
+.muted{color:var(--muted);font-size:14px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+button{font:inherit;border:none;border-radius:14px;padding:15px 18px;font-size:17px;font-weight:700;color:#1a1a2e;background:linear-gradient(180deg,#f2cf72,#c99a32);cursor:pointer;width:100%;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+button:disabled{opacity:.4;cursor:default}
+button.sub{background:transparent;color:var(--gold);border:1px solid var(--line);box-shadow:none}
+button.warm{}
+.inputs{display:grid;gap:8px}
+.inputs label{display:flex;align-items:center;gap:10px}
+.inputs span{width:22px;color:var(--muted);text-align:right;font-size:14px}
+input,textarea{font:inherit;font-size:16px;width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#0f1c40;color:var(--ink)}
+input:focus,textarea:focus{outline:none;border-color:var(--gold2)}
+textarea{min-height:90px;resize:vertical}
+::placeholder{color:#7d84a0}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.c{position:relative;background:#132350;border:2px solid var(--line);border-radius:22px 26px 20px 28px;min-height:88px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;font-size:15px;cursor:pointer;transition:transform .2s,opacity .5s,background .2s;word-break:break-word}
+.c::before{content:"🪨";position:absolute;left:6px;top:4px;font-size:13px;opacity:.7}
+.c.sel{border-color:var(--gold);border-width:3px;background:#2a3460;font-weight:700;transform:scale(.97)}
+.c.sel::after{content:"→ あとで";position:absolute;bottom:4px;right:8px;font-size:11px;color:var(--gold)}
+.c.side{opacity:.3;cursor:default;transform:scale(.92)}
+.step{display:flex;gap:6px}
+.step i{flex:1;height:7px;border-radius:4px;background:#24345f}
+.step i.on{background:var(--gold2)}
+.quiet{text-align:center;font-size:15px;color:var(--muted)}
+.row{display:flex;gap:10px}
+.copied{color:var(--gold);font-size:14px;text-align:center;min-height:20px}
+.jars{display:flex;gap:12px;justify-content:center}
+.jars figure{flex:1;text-align:center;font-size:13px;line-height:1.6}
+.jars svg{width:100%;max-width:170px}
+.ng{color:var(--muted)}.ok{color:var(--gold);font-weight:700}
+.bigstone{font-family:"Shippori Mincho",serif;font-size:26px;font-weight:700;text-align:center;padding:18px;background:linear-gradient(135deg,#f6d98a,#c99a32);border-radius:40px 46px 38px 50px;color:#2a1d05;box-shadow:0 0 30px #ffd97a44}
+#jarBox svg{width:100%;max-width:420px;display:block;margin:0 auto}
+.drop{opacity:0;transform:translateY(-260px);transition:transform .9s cubic-bezier(.3,1.4,.6,1),opacity .3s}
+.drop.in{opacity:1;transform:none}
+.hint{font-size:14px;color:var(--muted)}
+.kw{display:flex;flex-wrap:wrap;gap:7px}
+.kw button{width:auto;padding:7px 13px;font-size:15px;font-weight:400;border-radius:20px;background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.kw button.used{background:#2a3460;border-color:var(--gold);color:var(--gold)}
+.legend{display:grid;gap:6px;font-size:15px}
+.legend b{display:inline-block;min-width:110px;color:#d9b45a}
+.refl{display:grid;gap:10px;margin-top:8px}
+.refl label{font-size:14px;color:var(--muted);display:grid;gap:4px}
+.refl textarea{min-height:56px}
+.foot{text-align:center;font-size:14px;margin-top:8px}
+.foot a{color:var(--gold)}
+</style>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-GP6EREWK2Z"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-GP6EREWK2Z');
+</script>
+</head>
+<body>
+<main>
+
+<!-- はじめに -->
+<section class="screen on" id="s0">
+  <div class="k">宇宙銀行の窓口より</div>
+  <h1>来年の豊かさは、<br>入れる順番で決まる</h1>
+  <p>ツボに、大きな石・小石・砂を入れるお話があります。</p>
+  <div class="jars">
+    <figure><svg viewBox="0 0 120 150"><path d="M35 10h50v14c22 10 30 30 30 55 0 40-24 62-55 62S5 119 5 79c0-25 8-45 30-55z" fill="#ffffff10" stroke="#d9b45a" stroke-width="2"/><path d="M12 72h96v40c0 20-22 28-48 28s-48-8-48-28z" fill="#c9a76455"/><circle cx="40" cy="58" r="13" fill="#8d8aa0"/><circle cx="78" cy="54" r="14" fill="#8d8aa0"/><circle cx="62" cy="14" r="15" fill="#e9b75a" opacity=".85" stroke="#e66" stroke-dasharray="3 3"/></svg><figcaption class="ng">砂から入れると<br>大きな石が入らない</figcaption></figure>
+    <figure><svg viewBox="0 0 120 150"><path d="M35 10h50v14c22 10 30 30 30 55 0 40-24 62-55 62S5 119 5 79c0-25 8-45 30-55z" fill="#ffffff10" stroke="#f6d98a" stroke-width="2"/><circle cx="60" cy="108" r="24" fill="#e9b75a"/><circle cx="33" cy="112" r="11" fill="#8d8aa0"/><circle cx="88" cy="112" r="11" fill="#8d8aa0"/><circle cx="45" cy="80" r="8" fill="#8d8aa0"/><circle cx="76" cy="80" r="8" fill="#8d8aa0"/><path d="M14 92q46-14 92 0v40q-46 14-92 0z" fill="#c9a76433"/></svg><figcaption class="ok">大きな石から入れると<br>ぜんぶ入る</figcaption></figure>
+  </div>
+  <p>お金も時間も、同じです。<br>先に決めておかないと、毎日の小さな用事で埋まってしまいます。</p>
+  <p>今夜は、あなたの「大きな石」をひとつだけ、見つけてみませんか。</p>
+  <div class="box">
+    <p class="muted">大切なものを9つ書いて、「これは<b>あとで入れる</b>」という石を、3回に分けて選びます。最後に残った1つが、いちばん先に入れる「大きな石」です。あとで入れる石も、最後にはぜんぶツボに入ります。</p>
+    <p class="muted" style="margin-top:6px">書いた内容は、この端末の中だけに残り、どこにも送られません。</p>
+  </div>
+  <button onclick="go('s1')">大きな石をさがす（約10分）</button>
+</section>
+
+<section class="screen" id="s1">
+  <h2>あなたの大切なもの（石）を9つ</h2>
+  <p class="muted">人・もの・こと・気持ちなど、なんでもかまいません。</p>
+  <div class="box">
+    <p class="hint">思いつかないときは、ここから選んでも大丈夫です。<br>押すと、空いている欄に入ります（もう一度押すと消えます）。</p>
+    <div class="kw" id="kw" style="margin-top:10px"></div>
+  </div>
+  <div class="inputs" id="inputs"></div>
+  <button id="toRound" disabled onclick="startRounds()">9つの石がそろいました</button>
+</section>
+
+<section class="screen" id="s2">
+  <div class="step" id="step"><i></i><i></i><i></i></div>
+  <h2 id="rTitle"></h2>
+  <p id="rText"></p>
+  <div class="cards" id="cards"></div>
+  <button id="rBtn" disabled onclick="setAside()"></button>
+  <p class="quiet" id="rWait"></p>
+</section>
+
+<section class="screen" id="s3">
+  <div class="k">あなたの大きな石</div>
+  <h1>来年、いちばん先に<br>入れるもの</h1>
+  <div class="bigstone" id="bigOne"></div>
+  <div class="box">
+    <p><b>ふりかえり</b>（書かなくても大丈夫です）</p>
+    <div class="refl">
+      <label>なぜ、これが大きな石だったのでしょう<textarea id="q1" rows="2"></textarea></label>
+      <label>「あとで入れる」を選ぶとき、いちばん迷ったものは？<textarea id="q2" rows="2"></textarea></label>
+      <label>いま、どんな気持ちですか<textarea id="q3" rows="2"></textarea></label>
+    </div>
+  </div>
+  <p><b>新しい一年に向けて</b></p>
+  <p class="muted">この大きな石を、来年いちばん先にツボへ入れるために、やってみたい小さなことを1つ。</p>
+  <textarea id="next" placeholder="例：毎週日曜の夜は、家族との時間を先に予定に入れる"></textarea>
+  <button class="warm" onclick="fillJar()">ツボに入れてみる</button>
+</section>
+
+<section class="screen" id="s4">
+  <h2>大きな石から入れると……</h2>
+  <div class="box" id="jarBox"></div>
+  <p class="quiet" id="jarMsg" style="color:var(--ink);font-size:16px">&nbsp;</p>
+  <div class="box legend" id="legend" style="display:none"></div>
+  <div class="row" id="endBtns" style="display:none"><button class="sub" onclick="copySum()">メモをコピー</button><button class="sub" onclick="resetAll()">はじめから</button></div>
+  <p class="copied" id="copied"></p>
+  <p class="foot"><a href="../">宇宙銀行の窓口へもどる</a>　／　<a href="https://www.youtube.com/channel/UC3dlft_Coe09A5SvCvmFNeQ" target="_blank" rel="noopener">今夜の音を聴く</a></p>
+</section>
+
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const ROUNDS=[{n:3,title:"1回目：あとで入れる石を3つ",text:"もし来年1年、この9つのうち3つに時間を使えないとしたら、どれにしますか？本気で選んでみてください。選んだ石も、最後にはちゃんとツボに入ります。"},
+              {n:3,title:"2回目：あとで入れる石を、さらに3つ",text:"残りは6つ。もし来年、3つしか守れないとしたら？守れない側の3つを選んでください。"},
+              {n:2,title:"3回目：いちばん先に入れる1つを決めます",text:"残りは3つ。どうしても1つしか選べないとしたら、最後まで残したいのはどれですか？残りの2つを選んでください。最後に残る1つが、いちばん先にツボに入れる「大きな石」です。"}];
+let items=[],aside=[],order=[],r=0,sel=new Set(),waiting=false;
+
+function go(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));scrollTo(0,0)}
+function save(){try{localStorage.setItem("uchu_tsubo",JSON.stringify({items,aside,order,r,next:$("next").value}))}catch(e){}}
+
+const box=$("inputs");
+for(let i=0;i<9;i++){const l=document.createElement("label");l.innerHTML=`<span>${i+1}</span><input maxlength="20">`;box.appendChild(l)}
+const ins=[...box.querySelectorAll("input")];
+const chk=()=>{$("toRound").disabled=ins.some(v=>!v.value.trim());[...$("kw").children].forEach(b=>b.classList.toggle("used",ins.some(v=>v.value.trim()===b.textContent)))};
+ins.forEach(x=>x.addEventListener("input",chk));
+"家族,パートナー,子ども,親,友人,仲間,つながり,ペット,健康,心のゆとり,睡眠,時間,自由,お金,仕事,学び,挑戦,成長,夢,趣味,推し活,旅行,自然,住まい,おいしいごはん,笑顔,感謝,思い出,ひとりの時間,地域・社会".split(",").forEach(w=>{const b=document.createElement("button");b.type="button";b.textContent=w;b.onclick=()=>{const hit=ins.find(v=>v.value.trim()===w);if(hit)hit.value="";else{const e=ins.find(v=>!v.value.trim());if(!e)return;e.value=w}chk()};$("kw").appendChild(b)});
+
+function startRounds(){items=ins.map(v=>v.value.trim());aside=[];order=[];r=0;go("s2");drawRound();save()}
+
+function drawRound(){
+  const R=ROUNDS[r];sel=new Set();waiting=false;
+  $("step").querySelectorAll("i").forEach((e,k)=>e.classList.toggle("on",k<=r));
+  $("rTitle").textContent=R.title;$("rText").textContent=R.text;$("rWait").textContent="";
+  const c=$("cards");c.innerHTML="";
+  items.forEach((t,i)=>{const d=document.createElement("div");d.className="c"+(aside.includes(i)?" side":"");d.textContent=t;
+    d.onclick=()=>{if(waiting||aside.includes(i))return;if(sel.has(i))sel.delete(i);else if(sel.size<R.n)sel.add(i);d.classList.toggle("sel",sel.has(i));upd()};c.appendChild(d)});
+  $("rBtn").onclick=setAside;upd();
+}
+function upd(){const R=ROUNDS[r];$("rBtn").disabled=sel.size!==R.n;$("rBtn").textContent=sel.size===R.n?`この${R.n}つは あとで入れる`:`あと${R.n-sel.size}つ選んでください`}
+
+function setAside(){
+  sel.forEach(i=>aside.push(i));order.push([...sel]);
+  document.querySelectorAll("#cards .c").forEach((d,i)=>{if(sel.has(i)){d.classList.remove("sel");d.classList.add("side")}});
+  r++;waiting=true;sel=new Set();save();
+  if(r>=ROUNDS.length){$("rBtn").disabled=true;setTimeout(()=>{$("bigOne").textContent="🪨 "+items[bigIdx()];go("s3")},1300);return}
+  const left=items.length-aside.length,nx=ROUNDS[r].n;
+  $("rTitle").textContent=`残りは ${left}つ です`;
+  $("rText").textContent=r===ROUNDS.length-1?`次は あとで入れる石を${nx}つ選んで、最後に1つだけ残します。`:`次は あとで入れる石を、さらに${nx}つ選びます。`;
+  $("rWait").textContent="心の準備ができたら、「次へすすむ」を押してください。";
+  $("rBtn").textContent="次へすすむ";$("rBtn").disabled=false;$("rBtn").onclick=drawRound;
+}
+const bigIdx=()=>items.findIndex((_,i)=>!aside.includes(i));
+
+/* ツボに入れる：大きな石 → 中くらいの石(3回目) → 小石(2回目) → 砂(1回目) */
+function fillJar(){
+  save();go("s4");$("legend").style.display="none";$("endBtns").style.display="none";
+  const big=items[bigIdx()],mid=order[2].map(i=>items[i]),small=order[1].map(i=>items[i]),sand=order[0].map(i=>items[i]);
+  const esc=t=>t.replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+  const lab=(x,y,t,sz,c="#1c1406")=>`<text x="${x}" y="${y}" font-size="${sz}" text-anchor="middle" fill="${c}" font-weight="bold">${esc(t)}</text>`;
+  $("jarBox").innerHTML=`<svg viewBox="0 0 320 380">
+    <path d="M95 30h130v22c0 10 60 32 60 96v170c0 22-16 34-38 34H73c-22 0-38-12-38-34V148c0-64 60-86 60-96z" fill="#ffffff0d" stroke="#f6d98a" stroke-width="4"/>
+    <g class="drop" id="d0"><ellipse cx="160" cy="292" rx="88" ry="54" fill="#e9b75a"/><ellipse cx="140" cy="276" rx="40" ry="14" fill="#fbe2a4" opacity=".7"/>${lab(160,300,big,20)}</g>
+    <g class="drop" id="d1"><ellipse cx="96" cy="200" rx="52" ry="34" fill="#b8b2c8"/>${lab(96,206,mid[0],14)}<ellipse cx="224" cy="200" rx="52" ry="34" fill="#b8b2c8"/>${lab(224,206,mid[1],14)}</g>
+    <g class="drop" id="d2"><circle cx="160" cy="174" r="27" fill="#9d98b2"/>${lab(160,179,small[0],12)}<circle cx="66" cy="262" r="24" fill="#9d98b2"/>${lab(66,266,small[1],11)}<circle cx="254" cy="262" r="24" fill="#9d98b2"/>${lab(254,266,small[2],11)}</g>
+    <g class="drop" id="d3"><path d="M50 124c36-8 74 6 110 0s74-10 110 0v16H50z" fill="#d9c18a" opacity=".9"/>
+      ${[...Array(60)].map((_,k)=>`<circle cx="${50+Math.random()*220}" cy="${140+Math.random()*208}" r="1.6" fill="#f6d98a"/>`).join("")}
+      ${lab(88,116,sand[0],12,"#f6d98a")}${lab(160,110,sand[1],12,"#f6d98a")}${lab(232,116,sand[2],12,"#f6d98a")}</g>
+  </svg>`;
+  const msgs=[`まず、大きな石「${big}」`,`次に、中くらいの石「${mid.join("」「")}」`,`すき間に、小石「${small.join("」「")}」`,`最後に、砂「${sand.join("」「")}」`];
+  [0,1,2,3].forEach(k=>setTimeout(()=>{$("d"+k).classList.add("in");$("jarMsg").textContent=msgs[k]},400+k*1500));
+  setTimeout(()=>{
+    $("jarMsg").innerHTML="<b>9つ ぜんぶ、ツボに入りました。</b><br>大きな石を先に入れれば、ほかの大切なものも、ちゃんと入ります。<br>来年も、豊かさを楽しめる一年になりますように。";
+    $("legend").innerHTML=`<div><b>大きな石</b>${esc(big)}</div><div><b>中くらいの石</b>${esc(mid.join("、"))}</div><div><b>小石</b>${esc(small.join("、"))}</div><div><b>砂</b>${esc(sand.join("、"))}</div><div style="margin-top:6px"><b>来年の一歩</b>${esc($("next").value.trim()||"（未記入）")}</div>`+[1,2,3].filter(k=>qv(k)).map(k=>`<div style="margin-top:4px"><b style="display:block">${QS[k-1]}</b>${esc(qv(k))}</div>`).join("");
+    $("legend").style.display="grid";$("endBtns").style.display="flex";
+  },400+4*1500+400);
+}
+const qv=k=>$("q"+k).value.trim();
+const QS=["なぜ大きな石だったか","いちばん迷ったもの","いまの気持ち"];
+function copySum(){
+  const big=items[bigIdx()],f=k=>order[k].map(i=>items[i]).join("、");
+  const t=`【宇宙銀行｜大きな石の窓口ワーク】\n大きな石：${big}\n中くらいの石：${f(2)}\n小石：${f(1)}\n砂：${f(0)}\n来年の一歩：${$("next").value.trim()}`+[1,2,3].filter(k=>qv(k)).map(k=>`\n${QS[k-1]}：${qv(k)}`).join("");
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>$("copied").textContent="コピーしました").catch(()=>$("copied").textContent="コピーできませんでした");
+}
+function resetAll(){if(!confirm("はじめからやり直しますか？"))return;try{localStorage.removeItem("uchu_tsubo")}catch(e){}ins.forEach(v=>v.value="");$("next").value="";[1,2,3].forEach(k=>$("q"+k).value="");$("toRound").disabled=true;go("s0")}
+</script>
+<!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "a4ac069cd41b4ae5b1f8d1192129d536"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
