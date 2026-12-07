@@ -184,11 +184,7 @@ function setAside(){
   document.querySelectorAll("#cards .c").forEach((d,i)=>{if(sel.has(i)){d.classList.remove("sel");d.classList.add("side")}});
   r++;waiting=true;sel=new Set();save();
   if(r>=ROUNDS.length){$("rBtn").disabled=true;setTimeout(()=>{$("bigOne").textContent="🪨 "+items[bigIdx()];go("s3")},1300);return}
-  const left=items.length-aside.length,nx=ROUNDS[r].n;
-  $("rTitle").textContent=`残りは ${left}つ です`;
-  $("rText").textContent=r===ROUNDS.length-1?`次は あとで入れる石を${nx}つ選んで、最後に1つだけ残します。`:`次は あとで入れる石を、さらに${nx}つ選びます。`;
-  $("rWait").textContent="心の準備ができたら、「次へすすむ」を押してください。";
-  $("rBtn").textContent="次へすすむ";$("rBtn").disabled=false;$("rBtn").onclick=drawRound;
+  $("rBtn").disabled=true;setTimeout(drawRound,900);
 }
 const bigIdx=()=>items.findIndex((_,i)=>!aside.includes(i));
 
