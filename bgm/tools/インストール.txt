@@ -288,6 +288,74 @@ function 宇宙テロップ {
   宇宙完成 $日付 $ip -長さ $長さ -映像 "v$日付.mp4"
 }
 
+# ショート動画（縦1080x1920・約20〜25秒）をテロップと背景1枚から作る
+# 準備）制作\MMDD\ショート_MMDD.txt にテロップを書く（1枚ごとに空行で区切る。行の頭に「小）」で小さい文字）
+#       最後の「チャンネル登録で／毎晩、宇宙銀行の窓口へ」は自動で足す（-締めなし で足さない）
+#       背景は 制作\MMDD\ショート背景.jpg（png・webp・mp4も可）か、-背景 でファイルを指定
+# 例）宇宙ショート 1215
+#     宇宙ショート 1215 -背景 "$HOME\Downloads\1215火曜日\02.jpg"
+#     -秒 4.5（1枚の秒数）  -音源 音源_1215.m4a（指定なしは制作\MMDDの一番新しい音源。なければ無音）
+function 宇宙ショート {
+  param([Parameter(Mandatory)][string]$日付, [string]$背景 = "", [double]$秒 = 4.5, [string]$音源 = "", [switch]$締めなし)
+  $W = "$UBDesk\制作\$日付"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
+  $tf = "$W\ショート_$日付.txt"
+  if (-not (Test-Path -LiteralPath $tf)) { Write-Host "$tf がありません。メモ帳でテロップを書いて保存してください（1枚ごとに空行で区切る）" -ForegroundColor Red; return }
+  if (-not $背景) { $bg = Get-ChildItem -LiteralPath $W -File -Filter "ショート背景.*" | Select-Object -First 1; if ($bg) { $背景 = $bg.FullName } }
+  if (-not $背景 -or -not (Test-Path -LiteralPath $背景)) { Write-Host "背景がありません。制作\$日付 に「ショート背景.jpg」を置くか、-背景 でファイルを指定してください" -ForegroundColor Red; return }
+  $font = @("yumindb.ttf", "yumin.ttf", "msmincho.ttc") | % { "$env:WINDIR\Fonts\$_" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+  if (-not $font) { Write-Host "游明朝のフォントが見つかりません" -ForegroundColor Red; return }
+  $ff = ($font -replace '\\', '/') -replace ':', '\:'
+  $slides = @(((Get-Content -LiteralPath $tf -Encoding UTF8 -Raw) -replace "`r", "").Trim() -split "\n\s*\n")
+  if (-not $締めなし) { $slides += "チャンネル登録で`n毎晩、宇宙銀行の窓口へ" }
+  $T = [math]::Round($slides.Count * $秒, 2); $N = [math]::Ceiling($T * 30)
+  $tmp = "$W\_tmp_s"; New-Item -ItemType Directory -Force $tmp | Out-Null; Remove-Item "$tmp\*" -ErrorAction SilentlyContinue
+  # 1) 背景を縦にする（画像＝ゆっくり寄る、動画＝くり返し）。文字が読めるよう少し暗くする
+  if ($背景 -match '\.(jpg|jpeg|png|webp)$') {
+    $in = @("-i", $背景)
+    $bgf = "scale=2160:3840:force_original_aspect_ratio=increase,crop=2160:3840,zoompan=z='min(1+0.0006*on,1.12)':d=$($N):x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps=30"
+  } else {
+    $in = @("-stream_loop", "-1", "-i", $背景)
+    $bgf = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30"
+  }
+  $f = @("$bgf", "drawbox=x=0:y=0:w=iw:h=ih:color=black@0.30:t=fill")
+  # 2) テロップ（1行ずつ中央・游明朝・クリーム色＋黒の太ふち。長い行は自動で小さく）
+  $i = 0; $j = 0
+  foreach ($s in $slides) {
+    $i++; $S = [math]::Round(($i - 1) * $秒, 2); $E = [math]::Round($S + $秒, 2)
+    $a = "if(lt(t,$S+0.4),(t-$S)/0.4,if(lt(t,$E-0.4),1,($E-t)/0.4))"
+    $big = @(); $small = @()
+    foreach ($ln in ($s -split "\n")) { if ($ln -match '^小）(.+)$') { $small += $matches[1] } elseif ($ln.Trim()) { $big += $ln.Trim() } }
+    $mx = ($big | % { $_.Length } | Measure-Object -Maximum).Maximum; if (-not $mx) { $mx = 1 }
+    $fs = [math]::Min(96, [math]::Floor(980 / $mx)); $lh = [math]::Round($fs * 1.45)
+    $y0 = 900 - ($big.Count * $lh) / 2
+    $r = 0
+    foreach ($t in $big) {
+      $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $t, $UBEnc)
+      $f += "drawtext=fontfile='$ff':textfile='_tmp_s/t$j.txt':fontsize=$($fs):fontcolor=0xF2DDB0:borderw=7:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh):alpha='$a':enable='between(t,$S,$E)'"
+      $r++
+    }
+    foreach ($t in $small) {
+      $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $t, $UBEnc)
+      $sfs = [math]::Min(52, [math]::Floor(980 / [math]::Max(1, $t.Length)))
+      $f += "drawtext=fontfile='$ff':textfile='_tmp_s/t$j.txt':fontsize=$($sfs):fontcolor=0xF2DDB0:borderw=4:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh + 30):alpha='$a':enable='between(t,$S,$E)'"
+      $r++
+    }
+  }
+  $f += "format=yuv420p"
+  $vf = $f -join ","
+  # 3) 音（その日の音源の頭から。最初0.5秒・最後1.5秒フェード）
+  if (-not $音源) { $m = Get-ChildItem -LiteralPath $W -File -Filter "音源_$日付*.m4a" | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($m) { $音源 = $m.FullName } }
+  $ain = @(); $amap = @("-an")
+  if ($音源 -and (Test-Path -LiteralPath $音源)) {
+    $ain = @("-i", $音源); $amap = @("-map", "1:a", "-af", "afade=t=in:st=0:d=0.5,afade=t=out:st=$($T - 1.5):d=1.5", "-c:a", "aac", "-b:a", "192k")
+    Write-Host "音：$音源" -ForegroundColor Cyan
+  } else { Write-Host "音源が見つからないので、音なしで作ります" -ForegroundColor Yellow }
+  Write-Host "ショートを作っています（$($slides.Count)枚・1枚 $秒 秒・合計 $T 秒）…" -ForegroundColor Cyan
+  ffmpeg -hide_banner -loglevel error -stats @in @ain -map 0:v -vf $vf @amap -t $T -c:v libx264 -profile:v high -level 4.1 -b:v 8000k -preset fast -movflags +faststart -y "ショート_$日付.mp4"
+  if (-not (Test-Path -LiteralPath "$W\ショート_$日付.mp4")) { Write-Host "作れませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return }
+  Write-Host "できました：$W\ショート_$日付.mp4（$T 秒）。再生して文字がはみ出していないか見てからアップ" -ForegroundColor Green
+}
+
 # 申し立ての時刻に流れていた曲を調べる（宇宙銀行・成功神殿どちらでも）
 # 例）曲探し 1020 01:25:04 01:26:44
 #     曲探し 神殿1028 00:41:10
@@ -338,7 +406,7 @@ function チャプター {
   $out
 }
 
-Write-Host "宇宙銀行ツールを読み込みました（宇宙音源／宇宙完成／宇宙テロップ／素材一覧／神殿音源／神殿完成／曲探し／チャプター）" -ForegroundColor DarkYellow
+Write-Host "宇宙銀行ツールを読み込みました（宇宙音源／宇宙完成／宇宙テロップ／宇宙ショート／素材一覧／神殿音源／神殿完成／曲探し／チャプター）" -ForegroundColor DarkYellow
 '@
 Set-Content -Path $dst -Value $code -Encoding UTF8
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force
