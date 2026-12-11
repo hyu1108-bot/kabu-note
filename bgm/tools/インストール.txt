@@ -295,10 +295,10 @@ function 宇宙テロップ {
 #       背景にフォルダ（例 制作\MMDD\ショート背景）を置く・指定すると、中のアニメーションを -切替 4 秒ごとにランダムにつなぐ
 # 例）宇宙ショート 1215
 #     宇宙ショート 1215 -背景 "$HOME\Downloads\1215火曜日\02.jpg"
-#     -音開始 120（音源の何秒目から使うか）  -暗さ 0.10（背景を暗くする量。0で暗くしない）  -色 0xFFD83A（文字の色。初期は黄色）  -大きさ 130（いちばん大きい文字。長い行は自動で小さく）
+#     -キラキラ 1（金色の光の粒。0でなし・2で倍）  -音開始 120（音源の何秒目から使うか）  -暗さ 0.10（背景を暗くする量。0で暗くしない）  -色 0xFFD83A（文字の色。初期は黄色）  -大きさ 130（いちばん大きい文字。長い行は自動で小さく）
 #     -秒 4.5（1枚の秒数）  -音源 音源_1215.m4a（指定なしは制作\MMDDの一番新しい音源。なければ無音）
 function 宇宙ショート {
-  param([Parameter(Mandatory)][string]$日付, [string]$背景 = "", [double]$秒 = 4.5, [string]$音源 = "", [switch]$締めなし, [string]$色 = "0xFFD83A", [int]$大きさ = 130, [double]$切替 = 4, [double]$音開始 = 0, [double]$暗さ = 0.10)
+  param([Parameter(Mandatory)][string]$日付, [string]$背景 = "", [double]$秒 = 4.5, [string]$音源 = "", [switch]$締めなし, [string]$色 = "0xFFD83A", [int]$大きさ = 130, [double]$切替 = 4, [double]$音開始 = 0, [double]$キラキラ = 1, [double]$暗さ = 0.10)
   $W = "$UBDesk\制作\$日付"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
   $tf = "$W\ショート_$日付.txt"
   if (-not (Test-Path -LiteralPath $tf)) { Write-Host "$tf がありません。メモ帳でテロップを書いて保存してください（1枚ごとに空行で区切る）" -ForegroundColor Red; return }
@@ -376,12 +376,19 @@ function 宇宙ショート {
   if (-not $音源) { $m = Get-ChildItem -LiteralPath $W -File -Filter "音源_$日付*.m4a" | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($m) { $音源 = $m.FullName } }
   $ain = @(); $amap = @("-an")
   if ($音源 -and (Test-Path -LiteralPath $音源)) {
-    $ain = @("-ss", "$音開始", "-i", $音源); $amap = @("-map", "1:a", "-af", "afade=t=in:st=0:d=0.5,afade=t=out:st=$($T - 1.5):d=1.5", "-c:a", "aac", "-b:a", "192k")
+    $ain = @("-ss", "$音開始", "-i", $音源); $amap = @("-map", "$(if ($キラキラ -gt 0) { 3 } else { 1 }):a", "-af", "afade=t=in:st=0:d=0.5,afade=t=out:st=$($T - 1.5):d=1.5", "-c:a", "aac", "-b:a", "192k")
     Write-Host "音：$音源" -ForegroundColor Cyan
   } else { Write-Host "音源が見つからないので、音なしで作ります" -ForegroundColor Yellow }
   Write-Host "ショートを作っています（$($slides.Count)枚・1枚 $秒 秒・合計 $T 秒）…" -ForegroundColor Cyan
   if (Test-Path -LiteralPath "$W\ショート_$日付.mp4") { try { Remove-Item -LiteralPath "$W\ショート_$日付.mp4" -ErrorAction Stop } catch { Write-Host "ショート_$日付.mp4 が再生中などで開いているので、上書きできません。再生アプリを閉じてからもう一度どうぞ" -ForegroundColor Red; return } }
-  ffmpeg -hide_banner -loglevel error -stats @in @ain -map 0:v -vf $vf @amap -t $T -c:v libx264 -profile:v high -level 4.1 -b:v 8000k -preset fast -movflags +faststart -y "ショート_$日付.mp4"
+  # キラキラ（金色の光の粒がまたたく）。-キラキラ 0 でなし、2 で倍
+  if ($キラキラ -gt 0) {
+    $th = [math]::Round(0.002 * $キラキラ, 5)
+    $kin = @("-f", "lavfi", "-i", "color=c=black:s=360x640:r=30:d=$T", "-f", "lavfi", "-i", "color=c=0xFFF0B0:s=1080x1920:r=30:d=$T")
+    $fcx = "[0:v]" + ($f[0..2] -join ",") + "[b];[1:v]format=gray,geq=lum='st(0,abs(mod(sin(X*12.9898+Y*78.233)*43758.5453,1)));if(lt(ld(0),$th),255*pow(abs(sin(N*0.12+ld(0)*5000)),3),0)',scale=1080:1920:flags=bicubic,gblur=sigma=3,lut=y='min(255,val*7)'[m];[2:v]format=yuva420p[g];[g][m]alphamerge[sp];[b][sp]overlay=format=auto," + ($f[3..($f.Count - 1)] -join ",") + "[vo]"
+    $vargs = @("-filter_complex", $fcx, "-map", "[vo]")
+  } else { $kin = @(); $vargs = @("-map", "0:v", "-vf", $vf) }
+  ffmpeg -hide_banner -loglevel error -stats @in @kin @ain @vargs @amap -t $T -c:v libx264 -profile:v high -level 4.1 -b:v 8000k -preset fast -movflags +faststart -y "ショート_$日付.mp4"
   if (-not (Test-Path -LiteralPath "$W\ショート_$日付.mp4")) { Write-Host "作れませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return }
   Write-Host "できました：$W\ショート_$日付.mp4（$T 秒）。再生して文字がはみ出していないか見てからアップ" -ForegroundColor Green
 }
