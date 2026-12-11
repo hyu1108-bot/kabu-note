@@ -300,8 +300,11 @@ function 宇宙テロップ {
 #     -秒 4.5（1枚の秒数）  -音源 音源_1215.m4a（指定なしは制作\MMDDの一番新しい音源。なければ無音）
 function 宇宙ショート {
   param([Parameter(Mandatory)][string]$日付, [string]$背景 = "", [double]$秒 = 4.5, [string]$音源 = "", [switch]$締めなし, [string]$色 = "0xFFD83A", [int]$大きさ = 130, [double]$切替 = 4, [double]$フェード = 0.6, [double]$音開始 = 0, [double]$キラキラ = 1, [double]$暗さ = 0.10)
-  $W = "$UBDesk\制作\$日付"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
+  $W = "$UBDesk\ショート"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
+  $DayDir = "$UBDesk\制作\$日付"
   $tf = "$W\ショート_$日付.txt"
+  if (-not (Test-Path -LiteralPath $tf) -and (Test-Path -LiteralPath "$DayDir\ショート_$日付.txt")) { Move-Item -LiteralPath "$DayDir\ショート_$日付.txt" $tf }
+  if (-not $背景 -and (Test-Path -LiteralPath $DayDir)) { $bg = Get-ChildItem -LiteralPath $DayDir -Filter "ショート背景*" | Sort-Object { -not $_.PSIsContainer } | Select-Object -First 1; if ($bg) { $背景 = $bg.FullName } }
   if (-not (Test-Path -LiteralPath $tf)) { Write-Host "$tf がありません。メモ帳でテロップを書いて保存してください（1枚ごとに空行で区切る）" -ForegroundColor Red; return }
   if (-not $背景) { $bg = Get-ChildItem -LiteralPath $W -Filter "ショート背景*" | Sort-Object { -not $_.PSIsContainer } | Select-Object -First 1; if ($bg) { $背景 = $bg.FullName } }
   if (-not $背景 -and (Test-Path -LiteralPath "$UBDesk\素材ライブラリ\ショート背景")) { $背景 = "$UBDesk\素材ライブラリ\ショート背景" }
@@ -385,7 +388,7 @@ function 宇宙ショート {
   $vf = $f -join ","
   # 3) 音（その日の音源の頭から。最初0.5秒・最後1.5秒フェード）
   if (-not $音源) { $m = Get-ChildItem -LiteralPath "$UBDesk\素材ライブラリ" -File -Filter "ショート曲.*" -ErrorAction SilentlyContinue | Select-Object -First 1; if ($m) { $音源 = $m.FullName } }
-  if (-not $音源) { $m = Get-ChildItem -LiteralPath $W -File -Filter "音源_$日付*.m4a" | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($m) { $音源 = $m.FullName } }
+  if (-not $音源 -and (Test-Path -LiteralPath $DayDir)) { $m = Get-ChildItem -LiteralPath $DayDir -File -Filter "音源_$日付*.m4a" | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($m) { $音源 = $m.FullName } }
   $ain = @(); $amap = @("-an")
   if ($音源 -and (Test-Path -LiteralPath $音源)) {
     $ain = @("-ss", "$音開始", "-i", $音源); $amap = @("-map", "$(if ($キラキラ -gt 0) { 3 } else { 1 }):a", "-af", "afade=t=in:st=0:d=0.5,afade=t=out:st=$($T - 1.5):d=1.5", "-c:a", "aac", "-b:a", "192k")
