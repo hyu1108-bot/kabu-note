@@ -294,9 +294,10 @@ function 宇宙テロップ {
 #       背景は 制作\MMDD\ショート背景.jpg（png・webp・mp4も可）か、-背景 でファイルを指定
 # 例）宇宙ショート 1215
 #     宇宙ショート 1215 -背景 "$HOME\Downloads\1215火曜日\02.jpg"
+#     -色 0xFFD83A（文字の色。初期は黄色）  -大きさ 130（いちばん大きい文字。長い行は自動で小さく）
 #     -秒 4.5（1枚の秒数）  -音源 音源_1215.m4a（指定なしは制作\MMDDの一番新しい音源。なければ無音）
 function 宇宙ショート {
-  param([Parameter(Mandatory)][string]$日付, [string]$背景 = "", [double]$秒 = 4.5, [string]$音源 = "", [switch]$締めなし)
+  param([Parameter(Mandatory)][string]$日付, [string]$背景 = "", [double]$秒 = 4.5, [string]$音源 = "", [switch]$締めなし, [string]$色 = "0xFFD83A", [int]$大きさ = 130)
   $W = "$UBDesk\制作\$日付"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
   $tf = "$W\ショート_$日付.txt"
   if (-not (Test-Path -LiteralPath $tf)) { Write-Host "$tf がありません。メモ帳でテロップを書いて保存してください（1枚ごとに空行で区切る）" -ForegroundColor Red; return }
@@ -326,18 +327,18 @@ function 宇宙ショート {
     $big = @(); $small = @()
     foreach ($ln in ($sl -split "\n")) { if ($ln -match '^小）(.+)$') { $small += $matches[1] } elseif ($ln.Trim()) { $big += $ln.Trim() } }
     $mx = ($big | % { $_.Length } | Measure-Object -Maximum).Maximum; if (-not $mx) { $mx = 1 }
-    $fs = [math]::Min(96, [math]::Floor(980 / $mx)); $lh = [math]::Round($fs * 1.45)
+    $fs = [math]::Min($大きさ, [math]::Floor(1040 / $mx)); $lh = [math]::Round($fs * 1.4)
     $y0 = 900 - ($big.Count * $lh) / 2
     $r = 0
     foreach ($tx in $big) {
       $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $tx, $UBEnc)
-      $f += "drawtext=fontfile='$ff':textfile='_tmp_s/t$j.txt':fontsize=$($fs):fontcolor=0xF2DDB0:borderw=7:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh):alpha='$a':enable='between(t,$S,$E)'"
+      $f += "drawtext=fontfile='$ff':textfile='_tmp_s/t$j.txt':fontsize=$($fs):fontcolor=$($色):borderw=9:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh):alpha='$a':enable='between(t,$S,$E)'"
       $r++
     }
     foreach ($tx in $small) {
       $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $tx, $UBEnc)
       $sfs = [math]::Min(52, [math]::Floor(980 / [math]::Max(1, $tx.Length)))
-      $f += "drawtext=fontfile='$ff':textfile='_tmp_s/t$j.txt':fontsize=$($sfs):fontcolor=0xF2DDB0:borderw=4:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh + 30):alpha='$a':enable='between(t,$S,$E)'"
+      $f += "drawtext=fontfile='$ff':textfile='_tmp_s/t$j.txt':fontsize=$($sfs):fontcolor=$($色):borderw=4:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh + 30):alpha='$a':enable='between(t,$S,$E)'"
       $r++
     }
   }
