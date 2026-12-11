@@ -290,16 +290,17 @@ function 宇宙テロップ {
 # 準備）制作\MMDD\ショート_MMDD.txt にテロップを書く（1枚ごとに空行で区切る。行の頭に「小）」で小さい文字）
 #       最後の「チャンネル登録で／毎晩、宇宙銀行の窓口へ」は自動で足す（-締めなし で足さない）
 #       背景は 制作\MMDD\ショート背景.jpg（png・webp・mp4も可）か、-背景 でファイルを指定
+#       背景にフォルダ（例 制作\MMDD\ショート背景）を置く・指定すると、中から -本数 4 本をランダムにつなぐ
 # 例）宇宙ショート 1215
 #     宇宙ショート 1215 -背景 "$HOME\Downloads\1215火曜日\02.jpg"
-#     -色 0xFFD83A（文字の色。初期は黄色）  -大きさ 130（いちばん大きい文字。長い行は自動で小さく）
+#     -暗さ 0.10（背景を暗くする量。0で暗くしない）  -色 0xFFD83A（文字の色。初期は黄色）  -大きさ 130（いちばん大きい文字。長い行は自動で小さく）
 #     -秒 4.5（1枚の秒数）  -音源 音源_1215.m4a（指定なしは制作\MMDDの一番新しい音源。なければ無音）
 function 宇宙ショート {
-  param([Parameter(Mandatory)][string]$日付, [string]$背景 = "", [double]$秒 = 4.5, [string]$音源 = "", [switch]$締めなし, [string]$色 = "0xFFD83A", [int]$大きさ = 130)
+  param([Parameter(Mandatory)][string]$日付, [string]$背景 = "", [double]$秒 = 4.5, [string]$音源 = "", [switch]$締めなし, [string]$色 = "0xFFD83A", [int]$大きさ = 130, [int]$本数 = 4, [double]$暗さ = 0.10)
   $W = "$UBDesk\制作\$日付"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
   $tf = "$W\ショート_$日付.txt"
   if (-not (Test-Path -LiteralPath $tf)) { Write-Host "$tf がありません。メモ帳でテロップを書いて保存してください（1枚ごとに空行で区切る）" -ForegroundColor Red; return }
-  if (-not $背景) { $bg = Get-ChildItem -LiteralPath $W -File -Filter "ショート背景.*" | Select-Object -First 1; if ($bg) { $背景 = $bg.FullName } }
+  if (-not $背景) { $bg = Get-ChildItem -LiteralPath $W -Filter "ショート背景*" | Sort-Object { -not $_.PSIsContainer } | Select-Object -First 1; if ($bg) { $背景 = $bg.FullName } }
   if (-not $背景 -or -not (Test-Path -LiteralPath $背景)) { Write-Host "背景がありません。制作\$日付 に「ショート背景.jpg」を置くか、-背景 でファイルを指定してください" -ForegroundColor Red; return }
   $font = @("yumindb.ttf", "yumin.ttf", "msmincho.ttc") | % { "$env:WINDIR\Fonts\$_" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
   if (-not $font) { Write-Host "游明朝のフォントが見つかりません" -ForegroundColor Red; return }
@@ -308,6 +309,23 @@ function 宇宙ショート {
   if (-not $締めなし) { $slides += "チャンネル登録で`n毎晩、宇宙銀行の窓口へ" }
   $T = [math]::Round($slides.Count * $秒, 2); $N = [math]::Ceiling($T * 30)
   $tmp = "$W\_tmp_s"; New-Item -ItemType Directory -Force $tmp | Out-Null; Remove-Item "$tmp\*" -ErrorAction SilentlyContinue
+  # 背景がフォルダなら、中のアニメーション・画像から $本数 本をランダムに選んで、順番につないだ背景を先に作る
+  if (Test-Path -LiteralPath $背景 -PathType Container) {
+    $clips = @(Get-ChildItem -LiteralPath $背景 -File | Where-Object { $_.Extension -match '^\.(mp4|mov|jpg|jpeg|png|webp)$' })
+    if (-not $clips) { Write-Host "$背景 にアニメーション・画像がありません" -ForegroundColor Red; return }
+    $clips = @($clips | Get-Random -Count ([math]::Min($本数, $clips.Count)))
+    $seg = [math]::Round($T / $clips.Count, 3); $bin = @(); $fc = ""; $k = 0
+    foreach ($c in $clips) {
+      if ($c.Extension -match '^\.(mp4|mov)$') { $bin += @("-stream_loop", "-1", "-t", "$seg", "-i", $c.FullName) } else { $bin += @("-loop", "1", "-t", "$seg", "-i", $c.FullName) }
+      $fc += "[$($k):v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,setsar=1,trim=duration=$seg,setpts=PTS-STARTPTS[v$k];"
+      $k++
+    }
+    $fc += ((0..($k - 1) | ForEach-Object { "[v$_]" }) -join "") + "concat=n=$($k):v=1:a=0[bgv]"
+    Write-Host ("背景：" + (($clips | ForEach-Object { $_.Name }) -join " → ")) -ForegroundColor Cyan
+    ffmpeg -hide_banner -loglevel error @bin -filter_complex $fc -map "[bgv]" -c:v libx264 -preset fast -b:v 8000k -pix_fmt yuv420p -y "$tmp\bg.mp4"
+    if (-not (Test-Path -LiteralPath "$tmp\bg.mp4")) { Write-Host "背景をつなげませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return }
+    $背景 = "$tmp\bg.mp4"
+  }
   # 1) 背景を縦にする（画像＝ゆっくり寄る、動画＝くり返し）。文字が読めるよう少し暗くする
   if ($背景 -match '\.(jpg|jpeg|png|webp)$') {
     $in = @("-i", $背景)
@@ -316,7 +334,7 @@ function 宇宙ショート {
     $in = @("-stream_loop", "-1", "-i", $背景)
     $bgf = "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30"
   }
-  $f = @("$bgf", "drawbox=x=0:y=0:w=iw:h=ih:color=black@0.30:t=fill")
+  $f = @("$bgf", "eq=saturation=1.15", "drawbox=x=0:y=0:w=iw:h=ih:color=black@$($暗さ):t=fill")
   # 2) テロップ（1行ずつ中央・游明朝・クリーム色＋黒の太ふち。長い行は自動で小さく）
   $i = 0; $j = 0
   foreach ($sl in $slides) {
