@@ -295,14 +295,16 @@ function 宇宙テロップ {
 #       背景にフォルダ（例 制作\MMDD\ショート背景）を置く・指定すると、中のアニメーションを -切替 4 秒ごとにランダムにつなぐ
 # 例）宇宙ショート 1215
 #     宇宙ショート 1215 -背景 "$HOME\Downloads\1215火曜日\02.jpg"
-#     -キラキラ 1（金色の光の粒。0でなし・2で倍）  -音開始 120（音源の何秒目から使うか）  -暗さ 0.10（背景を暗くする量。0で暗くしない）  -色 0xFFD83A（文字の色。初期は黄色）  -大きさ 130（いちばん大きい文字。長い行は自動で小さく）
+#     背景の指定なし＝制作\MMDD\ショート背景 → なければ 素材ライブラリ\ショート背景。音の指定なし＝素材ライブラリ\ショート曲.mp3 → なければその日の音源
+#     -フェード 0.6（アニメーションのつなぎ目の秒数。0でなし）  -キラキラ 1（金色の光の粒。0でなし・2で倍）  -音開始 120（音源の何秒目から使うか）  -暗さ 0.10（背景を暗くする量。0で暗くしない）  -色 0xFFD83A（文字の色。初期は黄色）  -大きさ 130（いちばん大きい文字。長い行は自動で小さく）
 #     -秒 4.5（1枚の秒数）  -音源 音源_1215.m4a（指定なしは制作\MMDDの一番新しい音源。なければ無音）
 function 宇宙ショート {
-  param([Parameter(Mandatory)][string]$日付, [string]$背景 = "", [double]$秒 = 4.5, [string]$音源 = "", [switch]$締めなし, [string]$色 = "0xFFD83A", [int]$大きさ = 130, [double]$切替 = 4, [double]$音開始 = 0, [double]$キラキラ = 1, [double]$暗さ = 0.10)
+  param([Parameter(Mandatory)][string]$日付, [string]$背景 = "", [double]$秒 = 4.5, [string]$音源 = "", [switch]$締めなし, [string]$色 = "0xFFD83A", [int]$大きさ = 130, [double]$切替 = 4, [double]$フェード = 0.6, [double]$音開始 = 0, [double]$キラキラ = 1, [double]$暗さ = 0.10)
   $W = "$UBDesk\制作\$日付"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
   $tf = "$W\ショート_$日付.txt"
   if (-not (Test-Path -LiteralPath $tf)) { Write-Host "$tf がありません。メモ帳でテロップを書いて保存してください（1枚ごとに空行で区切る）" -ForegroundColor Red; return }
   if (-not $背景) { $bg = Get-ChildItem -LiteralPath $W -Filter "ショート背景*" | Sort-Object { -not $_.PSIsContainer } | Select-Object -First 1; if ($bg) { $背景 = $bg.FullName } }
+  if (-not $背景 -and (Test-Path -LiteralPath "$UBDesk\素材ライブラリ\ショート背景")) { $背景 = "$UBDesk\素材ライブラリ\ショート背景" }
   if (-not $背景 -or -not (Test-Path -LiteralPath $背景)) { Write-Host "背景がありません。制作\$日付 に「ショート背景.jpg」を置くか、-背景 でファイルを指定してください" -ForegroundColor Red; return }
   $font = @("yumindb.ttf", "yumin.ttf", "msmincho.ttc") | % { "$env:WINDIR\Fonts\$_" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
   if (-not $font) { Write-Host "游明朝のフォントが見つかりません" -ForegroundColor Red; return }
@@ -320,7 +322,7 @@ function 宇宙ショート {
     for ($q = 0; $q -lt $need; $q++) { $pick += $mix[$q % $mix.Count] }
     $clips = $pick; $bin = @(); $fc = ""; $k = 0
     foreach ($c in $clips) {
-      $seg = [math]::Round([math]::Min($切替, $T - $k * $切替), 3)
+      $seg = [math]::Round($切替 + $フェード, 3)
       # アニメーションが短いときは、くり返さずにゆっくり再生して長さを合わせる（頭に戻ると不自然なため）
       $sp = "PTS-STARTPTS"
       if ($c.Extension -match '^\.(mp4|mov)$') {
@@ -328,10 +330,19 @@ function 宇宙ショート {
         $cd = [double](ffprobe -v error -show_entries format=duration -of csv=p=0 $c.FullName)
         if ($cd -gt 0 -and $cd -lt $seg) { $sp = "(PTS-STARTPTS)*" + [math]::Round($seg / $cd + 0.02, 3) }
       } else { $bin += @("-loop", "1", "-t", "$seg", "-i", $c.FullName) }
-      $fc += "[$($k):v]setpts=$sp,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,setsar=1,trim=duration=$seg,setpts=PTS-STARTPTS[v$k];"
+      $fc += "[$($k):v]setpts=$sp,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,setsar=1,format=yuv420p,trim=duration=$seg,setpts=PTS-STARTPTS,settb=AVTB[v$k];"
       $k++
     }
-    $fc += ((0..($k - 1) | ForEach-Object { "[v$_]" }) -join "") + "concat=n=$($k):v=1:a=0[bgv]"
+    # アニメーションのつなぎ目はフェードで重ねる（-フェード 0 でパッと切りかえ）
+    if ($k -eq 1) { $fc += "[v0]null[bgv]" }
+    elseif ($フェード -gt 0) {
+      $prev = "v0"
+      for ($q = 1; $q -lt $k; $q++) {
+        $off = [math]::Round($q * $切替, 3); $out = if ($q -eq $k - 1) { "bgv" } else { "x$q" }
+        $fc += "[$prev][v$q]xfade=transition=fade:duration=$($フェード):offset=$off[$out];"; $prev = $out
+      }
+      $fc = $fc.TrimEnd(";")
+    } else { $fc += ((0..($k - 1) | ForEach-Object { "[v$_]" }) -join "") + "concat=n=$($k):v=1:a=0[bgv]" }
     Write-Host ("背景：" + (($clips | ForEach-Object { $_.Name }) -join " → ")) -ForegroundColor Cyan
     ffmpeg -hide_banner -loglevel error @bin -filter_complex $fc -map "[bgv]" -c:v libx264 -preset fast -b:v 8000k -pix_fmt yuv420p -y "$tmp\bg.mp4"
     if (-not (Test-Path -LiteralPath "$tmp\bg.mp4")) { Write-Host "背景をつなげませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return }
@@ -373,6 +384,7 @@ function 宇宙ショート {
   $f += "format=yuv420p"
   $vf = $f -join ","
   # 3) 音（その日の音源の頭から。最初0.5秒・最後1.5秒フェード）
+  if (-not $音源) { $m = Get-ChildItem -LiteralPath "$UBDesk\素材ライブラリ" -File -Filter "ショート曲.*" -ErrorAction SilentlyContinue | Select-Object -First 1; if ($m) { $音源 = $m.FullName } }
   if (-not $音源) { $m = Get-ChildItem -LiteralPath $W -File -Filter "音源_$日付*.m4a" | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if ($m) { $音源 = $m.FullName } }
   $ain = @(); $amap = @("-an")
   if ($音源 -and (Test-Path -LiteralPath $音源)) {
