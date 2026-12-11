@@ -318,8 +318,14 @@ function 宇宙ショート {
     $clips = @($clips | Get-Random -Count ([math]::Min($本数, $clips.Count)))
     $seg = [math]::Round($T / $clips.Count, 3); $bin = @(); $fc = ""; $k = 0
     foreach ($c in $clips) {
-      if ($c.Extension -match '^\.(mp4|mov)$') { $bin += @("-stream_loop", "-1", "-t", "$seg", "-i", $c.FullName) } else { $bin += @("-loop", "1", "-t", "$seg", "-i", $c.FullName) }
-      $fc += "[$($k):v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,setsar=1,trim=duration=$seg,setpts=PTS-STARTPTS[v$k];"
+      # アニメーションが短いときは、くり返さずにゆっくり再生して長さを合わせる（頭に戻ると不自然なため）
+      $sp = "PTS-STARTPTS"
+      if ($c.Extension -match '^\.(mp4|mov)$') {
+        $bin += @("-i", $c.FullName)
+        $cd = [double](ffprobe -v error -show_entries format=duration -of csv=p=0 $c.FullName)
+        if ($cd -gt 0 -and $cd -lt $seg) { $sp = "(PTS-STARTPTS)*" + [math]::Round($seg / $cd + 0.02, 3) }
+      } else { $bin += @("-loop", "1", "-t", "$seg", "-i", $c.FullName) }
+      $fc += "[$($k):v]setpts=$sp,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,setsar=1,trim=duration=$seg,setpts=PTS-STARTPTS[v$k];"
       $k++
     }
     $fc += ((0..($k - 1) | ForEach-Object { "[v$_]" }) -join "") + "concat=n=$($k):v=1:a=0[bgv]"
@@ -351,6 +357,7 @@ function 宇宙ショート {
     foreach ($tx in $big) {
       $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $tx, $UBEnc)
       $f += "drawtext=fontfile='$ff':textfile='_tmp_s/t$j.txt':fontsize=$($fs):fontcolor=$($色):borderw=9:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh):alpha='$a':enable='between(t,$S,$E)'"
+      $f += "drawtext=fontfile='$ff':textfile='_tmp_s/t$j.txt':fontsize=$($fs):fontcolor=$($色):borderw=2:bordercolor=$($色):x=(w-text_w)/2:y=$($y0 + $r * $lh):alpha='$a':enable='between(t,$S,$E)'"
       $r++
     }
     foreach ($tx in $small) {
