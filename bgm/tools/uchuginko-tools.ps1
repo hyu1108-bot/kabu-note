@@ -258,20 +258,20 @@ function 宇宙テロップ {
   $tele = 0.5 + $slides.Count * $秒
   if ((_UBDur "$tmp\base.mp4") -lt $tele + 60) { Write-Host "素材が短すぎます（テロップ $tele 秒より1分以上長くなるよう、素材の番号を足してください）" -ForegroundColor Red; return }
   $f = @(); $i = 0; $j = 0
-  foreach ($s in $slides) {
+  foreach ($sl in $slides) {
     $i++; $S = 0.5 + ($i - 1) * $秒; $E = $S + $秒
     $a = "if(lt(t,$S+1),t-$S,if(lt(t,$E-1),1,$E-t))"
     $big = @(); $small = @()
-    foreach ($ln in ($s -split "\n")) { if ($ln -match '^小）(.+)$') { $small += $matches[1] } elseif ($ln.Trim()) { $big += $ln.Trim() } }
+    foreach ($ln in ($sl -split "\n")) { if ($ln -match '^小）(.+)$') { $small += $matches[1] } elseif ($ln.Trim()) { $big += $ln.Trim() } }
     $lh = 100; $y0 = 540 - ($big.Count * $lh) / 2
     $r = 0
-    foreach ($t in $big) {
-      $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $t, $UBEnc)
+    foreach ($tx in $big) {
+      $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $tx, $UBEnc)
       $f += "drawtext=fontfile='$ff':textfile='_tmp/t$j.txt':fontsize=68:fontcolor=0xF2DDB0:borderw=5:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh):alpha='$a':enable='between(t,$S,$E)'"
       $r++
     }
-    foreach ($t in $small) {
-      $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $t, $UBEnc)
+    foreach ($tx in $small) {
+      $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $tx, $UBEnc)
       $f += "drawtext=fontfile='$ff':textfile='_tmp/t$j.txt':fontsize=40:fontcolor=0xF2DDB0:borderw=3:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh + 20):alpha='$a':enable='between(t,$S,$E)'"
       $r++
     }
@@ -318,23 +318,23 @@ function 宇宙ショート {
   $f = @("$bgf", "drawbox=x=0:y=0:w=iw:h=ih:color=black@0.30:t=fill")
   # 2) テロップ（1行ずつ中央・游明朝・クリーム色＋黒の太ふち。長い行は自動で小さく）
   $i = 0; $j = 0
-  foreach ($s in $slides) {
+  foreach ($sl in $slides) {
     $i++; $S = [math]::Round(($i - 1) * $秒, 2); $E = [math]::Round($S + $秒, 2)
     $a = "if(lt(t,$S+0.4),(t-$S)/0.4,if(lt(t,$E-0.4),1,($E-t)/0.4))"
     $big = @(); $small = @()
-    foreach ($ln in ($s -split "\n")) { if ($ln -match '^小）(.+)$') { $small += $matches[1] } elseif ($ln.Trim()) { $big += $ln.Trim() } }
+    foreach ($ln in ($sl -split "\n")) { if ($ln -match '^小）(.+)$') { $small += $matches[1] } elseif ($ln.Trim()) { $big += $ln.Trim() } }
     $mx = ($big | % { $_.Length } | Measure-Object -Maximum).Maximum; if (-not $mx) { $mx = 1 }
     $fs = [math]::Min(96, [math]::Floor(980 / $mx)); $lh = [math]::Round($fs * 1.45)
     $y0 = 900 - ($big.Count * $lh) / 2
     $r = 0
-    foreach ($t in $big) {
-      $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $t, $UBEnc)
+    foreach ($tx in $big) {
+      $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $tx, $UBEnc)
       $f += "drawtext=fontfile='$ff':textfile='_tmp_s/t$j.txt':fontsize=$($fs):fontcolor=0xF2DDB0:borderw=7:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh):alpha='$a':enable='between(t,$S,$E)'"
       $r++
     }
-    foreach ($t in $small) {
-      $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $t, $UBEnc)
-      $sfs = [math]::Min(52, [math]::Floor(980 / [math]::Max(1, $t.Length)))
+    foreach ($tx in $small) {
+      $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $tx, $UBEnc)
+      $sfs = [math]::Min(52, [math]::Floor(980 / [math]::Max(1, $tx.Length)))
       $f += "drawtext=fontfile='$ff':textfile='_tmp_s/t$j.txt':fontsize=$($sfs):fontcolor=0xF2DDB0:borderw=4:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh + 30):alpha='$a':enable='between(t,$S,$E)'"
       $r++
     }
