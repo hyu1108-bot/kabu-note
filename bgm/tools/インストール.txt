@@ -380,6 +380,7 @@ function 宇宙ショート {
     Write-Host "音：$音源" -ForegroundColor Cyan
   } else { Write-Host "音源が見つからないので、音なしで作ります" -ForegroundColor Yellow }
   Write-Host "ショートを作っています（$($slides.Count)枚・1枚 $秒 秒・合計 $T 秒）…" -ForegroundColor Cyan
+  if (Test-Path -LiteralPath "$W\ショート_$日付.mp4") { try { Remove-Item -LiteralPath "$W\ショート_$日付.mp4" -ErrorAction Stop } catch { Write-Host "ショート_$日付.mp4 が再生中などで開いているので、上書きできません。再生アプリを閉じてからもう一度どうぞ" -ForegroundColor Red; return } }
   ffmpeg -hide_banner -loglevel error -stats @in @ain -map 0:v -vf $vf @amap -t $T -c:v libx264 -profile:v high -level 4.1 -b:v 8000k -preset fast -movflags +faststart -y "ショート_$日付.mp4"
   if (-not (Test-Path -LiteralPath "$W\ショート_$日付.mp4")) { Write-Host "作れませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return }
   Write-Host "できました：$W\ショート_$日付.mp4（$T 秒）。再生して文字がはみ出していないか見てからアップ" -ForegroundColor Green
