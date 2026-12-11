@@ -289,6 +289,7 @@ function 宇宙テロップ {
 # ショート動画（縦1080x1920・約20〜25秒）をテロップと背景1枚から作る
 # 準備）制作\MMDD\ショート_MMDD.txt にテロップを書く（1枚ごとに空行で区切る。行の頭に「小）」で小さい文字）
 #       最後の「チャンネル登録で／毎晩、宇宙銀行の窓口へ」は自動で足す（-締めなし で足さない）
+#       その前に誘導の1枚（-誘導 A／B／C／なし。指定なしはランダム。ショート\誘導の記録.txt に残る）
 #       背景は 制作\MMDD\ショート背景.jpg（png・webp・mp4も可）か、-背景 でファイルを指定
 #       背景にフォルダ（例 制作\MMDD\ショート背景）を置く・指定すると、中のアニメーションを -切替 4 秒ごとにランダムにつなぐ
 # 例）宇宙ショート 1215
@@ -297,7 +298,7 @@ function 宇宙テロップ {
 #     -フェード 0.6（アニメーションのつなぎ目の秒数。0でなし）  -キラキラ 1（金色の光の粒。0でなし・2で倍）  -音開始 120（音源の何秒目から使うか）  -暗さ 0.10（背景を暗くする量。0で暗くしない）  -色 0xFFD83A（文字の色。初期は黄色）  -大きさ 130（いちばん大きい文字。長い行は自動で小さく）
 #     -秒 4.5（1枚の秒数）  -音源 音源_1215.m4a（指定なしは制作\MMDDの一番新しい音源。なければ無音）
 function 宇宙ショート {
-  param([Parameter(Mandatory)][string]$日付, [string]$背景 = "", [double]$秒 = 4.5, [string]$音源 = "", [switch]$締めなし, [string]$色 = "0xFFD83A", [int]$大きさ = 130, [double]$切替 = 4, [double]$フェード = 0.6, [double]$音開始 = 0, [double]$キラキラ = 1, [double]$暗さ = 0.10)
+  param([Parameter(Mandatory)][string]$日付, [string]$背景 = "", [double]$秒 = 4.5, [string]$音源 = "", [switch]$締めなし, [string]$色 = "0xFFD83A", [int]$大きさ = 130, [double]$切替 = 4, [double]$フェード = 0.6, [double]$音開始 = 0, [double]$キラキラ = 1, [double]$暗さ = 0.10, [string]$誘導 = "ランダム")
   $W = "$UBDesk\ショート"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
   $DayDir = "$UBDesk\制作\$日付"
   $tf = "$W\ショート_$日付.txt"
@@ -311,6 +312,11 @@ function 宇宙ショート {
   if (-not $font) { Write-Host "游明朝のフォントが見つかりません" -ForegroundColor Red; return }
   $ff = ($font -replace '\\', '/') -replace ':', '\:'
   $slides = @(((Get-Content -LiteralPath $tf -Encoding UTF8 -Raw) -replace "`r", "").Trim() -split "\n\s*\n")
+  # 最後の誘導の1枚（A／B／C／なし。指定がなければランダム）。どれを使ったかは「誘導の記録.txt」に残す
+  $yudoList = @{ "A" = "このチャンネルは`n眠りながら、潜在意識を`nそっと書きかえる場所です"; "B" = "続きは下の動画で`n今夜は、安心して`n眠りましょう"; "C" = "あなたのお金のくせ`n知っていますか？`n続きは下の動画へ" }
+  $yudoKey = $誘導; if ($yudoKey -eq "ランダム") { $yudoKey = @("A", "B", "C") | Get-Random }
+  if ($yudoList.ContainsKey($yudoKey)) { $slides += $yudoList[$yudoKey]; Write-Host "誘導：$yudoKey" -ForegroundColor Cyan } else { $yudoKey = "なし" }
+  Add-Content -LiteralPath "$W\誘導の記録.txt" -Encoding UTF8 -Value ("ショート_{0}　誘導{1}　{2}" -f $日付, $yudoKey, (Get-Date -Format "MM/dd HH:mm"))
   if (-not $締めなし) { $slides += "チャンネル登録で`n毎晩、宇宙銀行の窓口へ" }
   $T = [math]::Round($slides.Count * $秒, 2); $N = [math]::Ceiling($T * 30)
   $tmp = "$W\_tmp_s"; New-Item -ItemType Directory -Force $tmp | Out-Null; Remove-Item "$tmp\*" -ErrorAction SilentlyContinue
