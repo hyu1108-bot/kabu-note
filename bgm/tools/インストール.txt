@@ -347,7 +347,7 @@ function 宇宙ショート {
       $fc = $fc.TrimEnd(";")
     } else { $fc += ((0..($k - 1) | ForEach-Object { "[v$_]" }) -join "") + "concat=n=$($k):v=1:a=0[bgv]" }
     Write-Host ("背景：" + (($clips | ForEach-Object { $_.Name }) -join " → ")) -ForegroundColor Cyan
-    ffmpeg -hide_banner -loglevel error @bin -filter_complex $fc -map "[bgv]" -c:v libx264 -preset fast -b:v 8000k -pix_fmt yuv420p -y "$tmp\bg.mp4"
+    ffmpeg -nostdin -hide_banner -loglevel error @bin -filter_complex $fc -map "[bgv]" -c:v libx264 -preset fast -b:v 8000k -pix_fmt yuv420p -y "$tmp\bg.mp4"
     if (-not (Test-Path -LiteralPath "$tmp\bg.mp4")) { Write-Host "背景をつなげませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return }
     $背景 = "$tmp\bg.mp4"
   }
@@ -403,7 +403,7 @@ function 宇宙ショート {
     $fcx = "[0:v]" + ($f[0..2] -join ",") + "[b];[1:v]format=gray,geq=lum='st(0,abs(mod(sin(X*12.9898+Y*78.233)*43758.5453,1)));if(lt(ld(0),$th),255*pow(abs(sin(N*0.12+ld(0)*5000)),3),0)',scale=1080:1920:flags=bicubic,gblur=sigma=3,lut=y='min(255,val*7)'[m];[2:v]format=yuva420p[g];[g][m]alphamerge[sp];[b][sp]overlay=format=auto," + ($f[3..($f.Count - 1)] -join ",") + "[vo]"
     $vargs = @("-filter_complex", $fcx, "-map", "[vo]")
   } else { $kin = @(); $vargs = @("-map", "0:v", "-vf", $vf) }
-  ffmpeg -hide_banner -loglevel error -stats @in @kin @ain @vargs @amap -t $T -c:v libx264 -profile:v high -level 4.1 -b:v 8000k -preset fast -movflags +faststart -y "ショート_$日付.mp4"
+  ffmpeg -nostdin -hide_banner -loglevel error -stats @in @kin @ain @vargs @amap -t $T -c:v libx264 -profile:v high -level 4.1 -b:v 8000k -preset fast -movflags +faststart -y "ショート_$日付.mp4"
   if (-not (Test-Path -LiteralPath "$W\ショート_$日付.mp4")) { Write-Host "作れませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return }
   Write-Host "できました：$W\ショート_$日付.mp4（$T 秒）。再生して文字がはみ出していないか見てからアップ" -ForegroundColor Green
 }
