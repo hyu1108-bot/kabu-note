@@ -290,13 +290,13 @@ function 宇宙テロップ {
 # 準備）制作\MMDD\ショート_MMDD.txt にテロップを書く（1枚ごとに空行で区切る。行の頭に「小）」で小さい文字）
 #       最後の「チャンネル登録で／毎晩、宇宙銀行の窓口へ」は自動で足す（-締めなし で足さない）
 #       背景は 制作\MMDD\ショート背景.jpg（png・webp・mp4も可）か、-背景 でファイルを指定
-#       背景にフォルダ（例 制作\MMDD\ショート背景）を置く・指定すると、中から -本数 4 本をランダムにつなぐ
+#       背景にフォルダ（例 制作\MMDD\ショート背景）を置く・指定すると、中のアニメーションを -切替 4 秒ごとにランダムにつなぐ
 # 例）宇宙ショート 1215
 #     宇宙ショート 1215 -背景 "$HOME\Downloads\1215火曜日\02.jpg"
 #     -暗さ 0.10（背景を暗くする量。0で暗くしない）  -色 0xFFD83A（文字の色。初期は黄色）  -大きさ 130（いちばん大きい文字。長い行は自動で小さく）
 #     -秒 4.5（1枚の秒数）  -音源 音源_1215.m4a（指定なしは制作\MMDDの一番新しい音源。なければ無音）
 function 宇宙ショート {
-  param([Parameter(Mandatory)][string]$日付, [string]$背景 = "", [double]$秒 = 4.5, [string]$音源 = "", [switch]$締めなし, [string]$色 = "0xFFD83A", [int]$大きさ = 130, [int]$本数 = 4, [double]$暗さ = 0.10)
+  param([Parameter(Mandatory)][string]$日付, [string]$背景 = "", [double]$秒 = 4.5, [string]$音源 = "", [switch]$締めなし, [string]$色 = "0xFFD83A", [int]$大きさ = 130, [double]$切替 = 4, [double]$暗さ = 0.10)
   $W = "$UBDesk\制作\$日付"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
   $tf = "$W\ショート_$日付.txt"
   if (-not (Test-Path -LiteralPath $tf)) { Write-Host "$tf がありません。メモ帳でテロップを書いて保存してください（1枚ごとに空行で区切る）" -ForegroundColor Red; return }
@@ -313,9 +313,12 @@ function 宇宙ショート {
   if (Test-Path -LiteralPath $背景 -PathType Container) {
     $clips = @(Get-ChildItem -LiteralPath $背景 -File | Where-Object { $_.Extension -match '^\.(mp4|mov|jpg|jpeg|png|webp)$' })
     if (-not $clips) { Write-Host "$背景 にアニメーション・画像がありません" -ForegroundColor Red; return }
-    $clips = @($clips | Get-Random -Count ([math]::Min($本数, $clips.Count)))
-    $seg = [math]::Round($T / $clips.Count, 3); $bin = @(); $fc = ""; $k = 0
+    # $切替 秒ごとに切りかえる。本数が足りないときは、まぜた順でくり返す
+    $need = [math]::Ceiling($T / $切替); $mix = @($clips | Get-Random -Count $clips.Count); $pick = @()
+    for ($q = 0; $q -lt $need; $q++) { $pick += $mix[$q % $mix.Count] }
+    $clips = $pick; $bin = @(); $fc = ""; $k = 0
     foreach ($c in $clips) {
+      $seg = [math]::Round([math]::Min($切替, $T - $k * $切替), 3)
       # アニメーションが短いときは、くり返さずにゆっくり再生して長さを合わせる（頭に戻ると不自然なため）
       $sp = "PTS-STARTPTS"
       if ($c.Extension -match '^\.(mp4|mov)$') {
