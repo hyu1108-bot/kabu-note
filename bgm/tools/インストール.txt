@@ -291,7 +291,7 @@ function 宇宙テロップ {
 # ショート動画（縦1080x1920・約20〜25秒）をテロップと背景1枚から作る
 # 準備）制作\MMDD\ショート_MMDD.txt にテロップを書く（1枚ごとに空行で区切る。行の頭に「小）」で小さい文字）
 #       最後の「チャンネル登録で／毎晩、宇宙銀行の窓口へ」は自動で足す（-締めなし で足さない）
-#       その前に誘導の1枚（-誘導 A／B／C／なし。指定なしはランダム。ショート\誘導の記録.txt に残る）
+#       その前に誘導の1枚（-誘導 A／B／C／なし。指定なしはランダム。制作\ショート\誘導の記録.txt に残る）
 #       背景は 制作\MMDD\ショート背景.jpg（png・webp・mp4も可）か、-背景 でファイルを指定
 #       背景にフォルダ（例 制作\MMDD\ショート背景）を置く・指定すると、中のアニメーションを -切替 4 秒ごとにランダムにつなぐ
 # 例）宇宙ショート 1215
@@ -301,7 +301,7 @@ function 宇宙テロップ {
 #     -秒 4.5（1枚の秒数）  -音源 音源_1215.m4a（指定なしは制作\MMDDの一番新しい音源。なければ無音）
 function 宇宙ショート {
   param([Parameter(Mandatory)][string]$日付, [string]$背景 = "", [double]$秒 = 4.5, [string]$音源 = "", [switch]$締めなし, [string]$色 = "0xFFD83A", [int]$大きさ = 130, [double]$切替 = 4, [double]$フェード = 0.6, [double]$音開始 = 0, [double]$キラキラ = 1, [double]$暗さ = 0.10, [string]$誘導 = "ランダム")
-  $W = "$UBDesk\ショート"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
+  $W = "$UBDesk\制作\ショート"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
   $DayDir = "$UBDesk\制作\$日付"
   $tf = "$W\ショート_$日付.txt"
   if (-not (Test-Path -LiteralPath $tf) -and (Test-Path -LiteralPath "$DayDir\ショート_$日付.txt")) { Move-Item -LiteralPath "$DayDir\ショート_$日付.txt" $tf }
