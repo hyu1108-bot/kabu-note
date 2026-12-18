@@ -57,6 +57,10 @@ textarea{min-height:90px;resize:vertical}
 .refl{display:grid;gap:10px;margin-top:8px}
 .refl label{font-size:14px;color:var(--muted);display:grid;gap:4px}
 .refl textarea{min-height:56px}
+.life{font-size:17px;color:var(--accent);margin-top:4px}
+.age{display:block;margin-top:10px;font-size:15px}
+.age input{display:block;margin-top:4px;width:8em;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.out{fill:#e9a15a;stroke:#b5651d;stroke-width:3;stroke-dasharray:6 4}
 </style>
 </head>
 <body>
@@ -66,8 +70,9 @@ textarea{min-height:90px;resize:vertical}
 <section class="screen on" id="s0">
   <h1>大きな石のワーク</h1>
   <div class="box">
-    <p>ある先生が、教室でツボを用意しました。<br>まず<b>大きな石</b>を入れて、すき間に<b>小石</b>、さらに<b>砂</b>を入れると、ぜんぶ入りました。</p>
-    <p style="margin-top:8px">でも、先に砂を入れてしまうと……大きな石は、もう入りません。</p>
+    <p>このツボは、<b>あなたの人生</b>です。</p>
+    <p style="margin-top:8px"><b>大きな石</b>は、あなたにとって本当に大切なもの。<br><b>小石</b>は、そのつぎに大切なもの。<br><b>砂</b>は、なんとなくの用事、スマホ、だれかの期待……毎日を埋めていく、こまごましたこと。</p>
+    <p style="margin-top:8px">先に砂を入れてしまうと、ツボはすぐにいっぱいになって、<b>大きな石は、もう入りません。</b></p>
   </div>
   <div class="jars">
     <figure>
@@ -85,7 +90,10 @@ textarea{min-height:90px;resize:vertical}
     </figure>
   </div>
   <div class="box">
-    <p>あなたの<b>新しい一年</b>というツボに、いちばん先に入れたい<b>大きな石</b>は何でしょう。</p>
+    <p class="life"><b>人生は、あっという間です。</b><br>「いつか」と思っているうちに、ツボは砂でいっぱいになります。</p>
+    <label class="age">あなたの年齢（入れなくても大丈夫です）<input id="age" type="number" inputmode="numeric" min="1" max="110" placeholder="例：52"></label>
+    <p class="life" id="lifeLeft" style="display:none"></p>
+    <p style="margin-top:10px">あなたの人生というツボに、いちばん先に入れたい<b>大きな石</b>は何でしょう。</p>
     <p class="muted" style="margin-top:6px">大切なものを9つ書いて、「これは<b>あとで入れる</b>」という石を、少しずつ選んでいきます。最後に残ったものが、いちばん先に入れる「大きな石」です。あとで入れる石も、最後にはぜんぶツボに入ります。</p>
     <p class="muted" style="margin-top:6px">書いた内容は、この端末の中だけに残り、どこにも送られません。</p>
   </div>
@@ -123,16 +131,21 @@ textarea{min-height:90px;resize:vertical}
       <label>いま、どんな気持ちですか<textarea id="q3" rows="2"></textarea></label>
     </div>
   </div>
-  <p><b>新しい一年に向けて</b></p>
-  <p class="muted">この大きな石を、来年いちばん先にツボへ入れるために、やってみたい小さなことを1つ。</p>
+  <p><b>「いつか」ではなく、今から</b></p>
+  <p class="muted">人生はあっという間です。この大きな石を、来年いちばん先にツボへ入れるために、やってみたい小さなことを1つ。</p>
   <textarea id="next" placeholder="例：毎週日曜の夜は、家族との時間を先に予定に入れる"></textarea>
   <button class="warm" onclick="fillJar()">ツボに入れてみる</button>
 </section>
 
 <section class="screen" id="s4">
-  <h2>大きな石から入れると……</h2>
+  <h2>あなたの人生というツボに入れると……</h2>
   <div class="box" id="jarBox"></div>
   <p class="quiet" id="jarMsg" style="color:var(--ink);font-size:16px">&nbsp;</p>
+  <div id="revWrap" style="display:none">
+    <h2 style="margin-top:18px">もし、砂から入れていたら……</h2>
+    <div class="box" id="revBox"></div>
+    <p class="quiet" id="revMsg" style="color:var(--ink);font-size:16px">&nbsp;</p>
+  </div>
   <div class="box legend" id="legend" style="display:none"></div>
   <div class="row" id="endBtns" style="display:none"><button class="sub" onclick="copySum()">メモをコピー</button><button class="sub" onclick="resetAll()">はじめから</button></div>
   <p class="copied" id="copied"></p>
@@ -141,9 +154,9 @@ textarea{min-height:90px;resize:vertical}
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const ROUNDS=[{n:3,title:"1回目：あとで入れる石を3つ",text:"もし来年1年、この9つのうち3つに時間を使えないとしたら、どれにしますか？本気で選んでみてください。選んだ石も、最後にはちゃんとツボに入ります。"},
-              {n:3,title:"2回目：あとで入れる石を、さらに3つ",text:"残りは6つ。もし来年、3つしか守れないとしたら？守れない側の3つを選んでください。"},
-              {n:2,title:"3回目：いちばん先に入れる1つを決めます",text:"残りは3つ。どうしても1つしか選べないとしたら、最後まで残したいのはどれですか？残りの2つを選んでください。最後に残る1つが、いちばん先にツボに入れる「大きな石」です。"}];
+const ROUNDS=[{n:3,title:"1回目：あとで入れる石を3つ",text:"人生の時間は、思っているより短いものです。もし残りの時間で、この9つのうち3つには手が回らないとしたら、どれにしますか？本気で選んでみてください。選んだ石も、最後にはちゃんとツボに入ります。"},
+              {n:3,title:"2回目：あとで入れる石を、さらに3つ",text:"残りは6つ。時間は、どんどん過ぎていきます。もし人生で3つしか守れないとしたら？守れない側の3つを選んでください。"},
+              {n:2,title:"3回目：いちばん先に入れる1つを決めます",text:"残りは3つ。もし人生の最後の日に「これだけは大切にできた」と言えるのが1つだけだとしたら、どれですか？残りの2つを選んでください。最後に残る1つが、いちばん先にツボに入れる「大きな石」です。"}];
 let items=[],aside=[],order=[],r=0,sel=new Set(),waiting=false;
 
 function go(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));scrollTo(0,0)}
@@ -156,6 +169,9 @@ const chk=()=>{$("toRound").disabled=ins.some(v=>!v.value.trim());[...$("kw").ch
 ins.forEach(x=>x.addEventListener("input",chk));
 "家族,パートナー,子ども,親,友人,仲間,つながり,ペット,健康,心のゆとり,睡眠,時間,自由,お金,仕事,学び,挑戦,成長,夢,趣味,推し活,旅行,自然,住まい,おいしいごはん,笑顔,感謝,思い出,ひとりの時間,地域・社会".split(",").forEach(w=>{const b=document.createElement("button");b.type="button";b.textContent=w;b.onclick=()=>{const hit=ins.find(v=>v.value.trim()===w);if(hit)hit.value="";else{const e=ins.find(v=>!v.value.trim());if(!e)return;e.value=w}chk()};$("kw").appendChild(b)});
 
+$("age").addEventListener("input",()=>{const a=parseInt($("age").value,10),L=$("lifeLeft");
+  if(!(a>=1&&a<84)){L.style.display="none";return}
+  const y=84-a;L.innerHTML=`84歳まで生きるとしても、<br>夏はあと <b>${y}回</b>、週末はあと <b>約${(y*52).toLocaleString()}回</b> です。`;L.style.display="block"});
 function startRounds(){items=ins.map(v=>v.value.trim());aside=[];order=[];r=0;go("s2");drawRound();save()}
 
 function drawRound(){
@@ -184,7 +200,7 @@ const bigIdx=()=>items.findIndex((_,i)=>!aside.includes(i));
 
 /* ツボに入れる：大きな石 → 中くらいの石(3回目) → 小石(2回目) → 砂(1回目) */
 function fillJar(){
-  save();go("s4");$("legend").style.display="none";$("endBtns").style.display="none";
+  save();go("s4");$("legend").style.display="none";$("endBtns").style.display="none";$("revWrap").style.display="none";
   const big=items[bigIdx()],mid=order[2].map(i=>items[i]),small=order[1].map(i=>items[i]),sand=order[0].map(i=>items[i]);
   const esc=t=>t.replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
   const lab=(x,y,t,sz)=>`<text x="${x}" y="${y}" font-size="${sz}" text-anchor="middle" fill="#4a3a2a" font-weight="bold">${esc(t)}</text>`;
@@ -202,8 +218,25 @@ function fillJar(){
   setTimeout(()=>{
     $("jarMsg").innerHTML="<b>9つ ぜんぶ、ツボに入りました。</b><br>大きな石を先に入れれば、ほかの大切なものも、ちゃんと入ります。";
     $("legend").innerHTML=`<div><b>大きな石</b>${esc(big)}</div><div><b>中くらいの石</b>${esc(mid.join("、"))}</div><div><b>小石</b>${esc(small.join("、"))}</div><div><b>砂</b>${esc(sand.join("、"))}</div><div style="margin-top:6px"><b>来年の一歩</b>${esc($("next").value.trim()||"（未記入）")}</div>`+[1,2,3].filter(k=>qv(k)).map(k=>`<div style="margin-top:4px"><b style="display:block">${QS[k-1]}</b>${esc(qv(k))}</div>`).join("");
-    $("legend").style.display="grid";$("endBtns").style.display="flex";
+    $("legend").style.display="grid";
+    showReverse(big,mid,small,sand,lab);
   },400+4*1500+400);
+}
+/* 逆の順番：砂 → 小石 → 中くらいの石 → 大きな石は入らない */
+function showReverse(big,mid,small,sand,lab){
+  $("revWrap").style.display="block";
+  $("revBox").innerHTML=`<svg viewBox="0 0 320 420">
+    <path d="M95 70h130v22c0 10 60 32 60 96v170c0 22-16 34-38 34H73c-22 0-38-12-38-34V188c0-64 60-86 60-96z" fill="#ffffff" stroke="#c9a77a" stroke-width="6"/>
+    <g class="drop" id="r0"><path d="M38 250h244v108c0 22-16 34-38 34H76c-22 0-38-12-38-34z" fill="#f3d9a4"/>
+      ${[...Array(70)].map(()=>`<circle cx="${50+Math.random()*220}" cy="${258+Math.random()*130}" r="1.6" fill="#e2c07e"/>`).join("")}${lab(160,330,"砂："+sand.join("・"),12)}</g>
+    <g class="drop" id="r1"><circle cx="90" cy="226" r="24" fill="#b9a690"/><circle cx="160" cy="222" r="24" fill="#b9a690"/><circle cx="230" cy="226" r="24" fill="#b9a690"/>${lab(90,230,small[0],11)}${lab(160,226,small[1],11)}${lab(230,230,small[2],11)}</g>
+    <g class="drop" id="r2"><ellipse cx="110" cy="150" rx="48" ry="30" fill="#c9a07a"/>${lab(110,155,mid[0],13)}<ellipse cx="212" cy="150" rx="48" ry="30" fill="#c9a07a"/>${lab(212,155,mid[1],13)}</g>
+    <g class="drop" id="r3"><ellipse cx="160" cy="44" rx="88" ry="38" class="out"/>${lab(160,50,big,18)}<text x="160" y="104" font-size="15" text-anchor="middle" fill="#c0392b" font-weight="bold">入らない……</text></g>
+  </svg>`;
+  const m=["まず、砂でいっぱいに","すき間がどんどん減って","中くらいの石まで入れると",`大きな石「${big}」は、もう入りません。`];
+  setTimeout(()=>$("revWrap").scrollIntoView({behavior:"smooth"}),200);
+  [0,1,2,3].forEach(k=>setTimeout(()=>{$("r"+k).classList.add("in");$("revMsg").textContent=m[k]},700+k*1300));
+  setTimeout(()=>{$("revMsg").innerHTML=`<b>人生は、あっという間です。</b><br>同じ9つでも、入れる順番で、大切なものが入らなくなります。<br>「${big}」を、いちばん先に。`;$("endBtns").style.display="flex"},700+4*1300+400);
 }
 const qv=k=>$("q"+k).value.trim();
 const QS=["なぜ大きな石だったか","いちばん迷ったもの","いまの気持ち"];
