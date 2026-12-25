@@ -602,6 +602,9 @@ $W = "$HOME\Desktop\制作\MMDD"; cd $W; $l = "file 'vMMDD.mp4'"; 1..80 | % { $l
 - → SUNOのプロンプトで「チャリン」を強めた版を試す：`ambient, soft gentle harp melody, gentle sparkling coin chimes as a main feature, clear high golden chime tones, subtle music box accents, soft crystal wind chimes, warm soft pads, tender, soothing, gentle, warm, hopeful, very slow, sleep, no piano, no guitar, no flute, no drums, instrumental`（うるさく感じたら元のプロンプトに戻す）
 - 視聴者は「眠るときに流す」人が多い（本人の実感）。アンケートは聴くだけの人も押せるよう「聴くだけの方も、タップひとつで大丈夫です」を添える
 
+### 2026-12-22 冬至「来年、自分にしてあげたいこと」（60票・画像付き・12/25時点）
+ゆっくり休む時間をつくる 50%／新しいことにチャレンジする 25%／行きたかった場所へ遊びに行く 15%／自分が欲しいものを買う 10% → 12/27のコミュニティ投稿で結果を出す
+
 ### 2026-10 「あなたにとって、お金ってどんな存在ですか？」（最終61票・画像付き。9月の63票とほぼ同じ）
 | 選択肢 | 得票率 |
 |---|---|
