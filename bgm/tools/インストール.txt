@@ -371,6 +371,7 @@ function 宇宙ショート {
   foreach ($sl in $slides) {
     $i++; $S = [math]::Round(($i - 1) * $秒, 2); $E = [math]::Round($S + $秒, 2)
     $a = "if(lt(t,$S+0.4),(t-$S)/0.4,if(lt(t,$E-0.4),1,($E-t)/0.4))"
+    if ($i -eq 1) { $a = "if(lt(t,$E-0.4),1,($E-t)/0.4)" }  # 1枚目は最初のコマから文字を出す（飛ばされないように）
     $big = @(); $small = @()
     foreach ($ln in ($sl -split "\n")) { if ($ln -match '^小）(.+)$') { $small += $matches[1] } elseif ($ln.Trim()) { $big += $ln.Trim() } }
     $mx = ($big | % { $_.Length } | Measure-Object -Maximum).Maximum; if (-not $mx) { $mx = 1 }
