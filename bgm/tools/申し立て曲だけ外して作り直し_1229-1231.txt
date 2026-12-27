@@ -1,0 +1,43 @@
+& {
+  $moto = "$HOME\Desktop\制作"; $saki = [ordered]@{}
+  foreach ($gyo in '1229 0:29:41 0:30:16 NG_1023', '1230 1:36:12 1:36:22 NG_1023', '1227 0:06:54 0:06:54 雰囲気違い') {
+    $hi, $j1, $j2, $doko = $gyo -split ' '
+    $na = @(foreach ($jk in $j1, $j2) { $mitsu = ''; foreach ($line in Get-Content -LiteralPath "$moto\$hi\時刻表_$hi.txt" -Encoding UTF8) { if ((_UBSec $line.Substring(0, 8)) -le (_UBSec $jk)) { $mitsu = $line } }; $mitsu })
+    "$hi：$($na[0]) → $doko"
+    if (-not $na[0] -or $na[0] -ne $na[1]) { "止めました。曲のさかい目です：$($na[1])"; return }
+    if (-not $saki.Contains($na[0].Substring(10))) { $saki[$na[0].Substring(10)] = $doko }
+  }
+  $dame = @($saki.Keys)
+  $ugokasu = @(Get-ChildItem -LiteralPath "$HOME\Desktop\IDチェック済み", "$HOME\Desktop\IDチェック済み金庫" -File | ? { $dame -contains $_.Name })
+  if ($ugokasu.Count -ne $dame.Count) { "止めました。見つかった数：$($ugokasu.Count)"; $ugokasu.FullName; return }
+  $hyou = @{}; $tasu = @()
+  foreach ($hi in '1229', '1230', '1231') {
+    $od = @(Get-Content -LiteralPath "$moto\$hi\order_$hi.txt" -Encoding UTF8)
+    $ma = @($od | ? { $_ -match '_間_' })[0]; $od = @($od | ? { $_ -notmatch '_間_' })
+    $tn = @(Get-Content -LiteralPath "$moto\$hi\時刻表_$hi.txt" -Encoding UTF8)
+    if ($od.Count -ne $tn.Count) { "止めました。$hi の曲の数が合いません"; return }
+    $hyou[$hi] = @(for ($i = 0; $i -lt $tn.Count; $i++) { [pscustomobject]@{ na = $tn[$i].Substring(10); ln = $od[$i] } })
+    $tasu += $hyou[$hi]
+  }
+  $ugokasu | % { Move-Item -LiteralPath $_.FullName "$HOME\Desktop\$($saki[$_.Name])" }
+  $tsukuru = @('1229', '1230', '1231' | ? { @($hyou[$_] | ? { $dame -contains $_.na }).Count })
+  foreach ($hi in $tsukuru) {
+    "$hi を作り直しています…"
+    $list = @(); $hyo = @(); $byo = 0; $sumi = @{}
+    foreach ($k in @($hyou[$hi]) + $tasu) {
+      if ($byo -ge 12812) { break }
+      if ($dame -contains $k.na -or $sumi[$k.na]) { continue }
+      $sumi[$k.na] = 1
+      $hyo += '{0:hh\:mm\:ss}  {1}' -f [TimeSpan]::FromSeconds($byo), $k.na
+      $list += $k.ln, $ma
+      $byo += (_UBDur (_UBPath $k.ln '')) + (_UBDur (_UBPath $ma ''))
+    }
+    Set-Location "$moto\$hi"
+    [IO.File]::WriteAllLines("$moto\$hi\order_$hi.txt", $list, $UBEnc)
+    [IO.File]::WriteAllLines("$moto\$hi\時刻表_$hi.txt", $hyo, $UBEnc)
+    ffmpeg -hide_banner -loglevel error -stats -f concat -safe 0 -i "order_$hi.txt" -vn -af volume=-5dB -c:a aac -b:a 192k -t 12812.5 -y "音源_$hi.m4a"
+    ffmpeg -hide_banner -loglevel error -stats -f lavfi -i color=black:s=1280x720:r=1 -i "音源_$hi.m4a" -c:v libx264 -tune stillimage -c:a copy -shortest -movflags +faststart -y "IDチェック_$hi.mp4"
+    "長さ：$([TimeSpan]::FromSeconds([int](_UBDur "音源_$hi.m4a")))"
+  }
+  "終わりました。アップする日：$tsukuru"
+}
