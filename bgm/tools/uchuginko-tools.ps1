@@ -201,89 +201,131 @@ function 素材一覧 {
   Write-Host "できました：デスクトップの 素材一覧.jpg（$i 個。左上から1,2,3…の順）" -ForegroundColor Green
 }
 
-# 宇宙銀行：Filmoraを使わずに、ダウンロードの動画素材＋テロップで vMMDD.mp4 を作り、そのまま完成まで作る
-# 準備）制作\MMDD\テロップ_MMDD.txt にテロップを書く（1枚ごとに空行で区切る。行の頭に「小）」を付けると小さい文字）
-#       素材の番号は「素材一覧」で作った デスクトップ\素材一覧\番号と名前.txt の番号
-# 例）宇宙テロップ 1108                  （素材の指定なし＝「1108日曜日」などのフォルダの素材を名前順に全部使う）
-#     宇宙テロップ 1108 -素材 3,7,12,15,21,22
-#     宇宙テロップ 1107 -素材 1,2,3,4,5,6 -長さ 09:00:00
-#     -秒 20（テロップ1枚の秒数）  -遅く 2（動画を2倍ゆっくりにする）  -完成しない（vMMDD.mp4 だけ作る）
+# 宇宙銀行：Filmoraを使わずに、画像＋テロップで映像を作り、そのまま完成まで作る（2026-12-28 作り直し）
+# 準備）画像を 制作\MMDD\画像 か、ダウンロード・デスクトップの「MMDD〇〇」フォルダに入れる（名前順に並ぶ。順番を決めたいときは頭に01_、02_）
+# 使い方）1. 宇宙テロップ 1229 -見本 -文 （テロップの文。1枚ごとに空行。行の頭に「小）」で小さい文字） → テロップ見本_1229.jpg で文字を確認
+#         2. 宇宙テロップ 1229          → 映像 vテロップ_1229.mp4 と 完成_1229.mp4 まで作る
+#     -試し（試し_1229.mp4 だけを作る。Filmoraの映像や完成には触らない）  -長さ 09:00:00  -秒 20（テロップ1枚の秒数）
+#     -素材 3,7,12（素材一覧の番号で選ぶ）  -遅く 2（動画を2倍ゆっくり）  -動きなし（画像を動かさない）  -完成しない（映像だけ）
+function _UBTelop($sl, $no, $ff, $tmp, $st, $en, $size) {
+  # テロップ1枚分の drawtext を返す（1行ずつ中央・クリーム色＋黒ふち。長い行は自動で小さく）。$en が 0 なら出しっぱなし（見本用）
+  $big = @(); $small = @(); $res = @()
+  foreach ($ln in ($sl -split "\n")) { if ($ln.Trim() -match '^小[）)](.+)$') { $small += $matches[1].Trim() } elseif ($ln.Trim()) { $big += $ln.Trim() } }
+  $time = ""
+  if ($en -gt 0) { $time = ":alpha='if(lt(t,$($st + 1)),t-$st,if(lt(t,$($en - 1)),1,$en-t))':enable='between(t,$st,$en)'" }
+  $mx = ($big | ForEach-Object { $_.Length } | Measure-Object -Maximum).Maximum; if (-not $mx) { $mx = 1 }
+  $fs = [math]::Min($size, [math]::Floor(1700 / $mx)); $lh = [math]::Round($fs * 1.47); $y0 = 540 - ($big.Count * $lh) / 2; $r = 0
+  foreach ($tx in $big) {
+    $nm = "t$($no)_$r.txt"; [IO.File]::WriteAllText("$tmp\$nm", $tx, $UBEnc)
+    $res += "drawtext=fontfile='$ff':textfile='_tmp/$nm':expansion=none:fontsize=$($fs):fontcolor=0xF2DDB0:borderw=5:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh)$time"; $r++
+  }
+  $q = 0
+  foreach ($tx in $small) {
+    $nm = "s$($no)_$q.txt"; [IO.File]::WriteAllText("$tmp\$nm", $tx, $UBEnc)
+    $sfs = [math]::Min(40, [math]::Floor(1700 / $tx.Length))
+    $res += "drawtext=fontfile='$ff':textfile='_tmp/$nm':expansion=none:fontsize=$($sfs):fontcolor=0xF2DDB0:borderw=3:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh + 30 + $q * 58)$time"; $q++
+  }
+  $res -join ","
+}
 function 宇宙テロップ {
-  param([Parameter(Mandatory)][string]$日付, [int[]]$素材 = @(), [double]$秒 = 20, [double]$遅く = 1, [string]$長さ = "03:33:33", [switch]$完成しない, [switch]$動きなし)
+  param([Parameter(Mandatory)][string]$日付, [string]$文 = "", [int[]]$素材 = @(), [double]$秒 = 20, [double]$遅く = 1, [string]$長さ = "03:33:33", [int]$大きさ = 68, [switch]$見本, [switch]$試し, [switch]$完成しない, [switch]$動きなし)
   $W = "$UBDesk\制作\$日付"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
   $tf = "$W\テロップ_$日付.txt"
-  if (-not (Test-Path -LiteralPath $tf)) { Write-Host "$tf がありません。メモ帳でテロップを書いて保存してください（1枚ごとに空行で区切る）" -ForegroundColor Red; return }
-  $map = @{}
+  if ($文.Trim()) { [IO.File]::WriteAllText($tf, $文.Trim(), $UBEnc); Write-Host "テロップを保存しました：テロップ_$日付.txt" -ForegroundColor Cyan }
+  if (-not (Test-Path -LiteralPath $tf)) { Write-Host "$tf がありません（-文 でテロップを渡すか、メモ帳で書いて保存）" -ForegroundColor Red; return }
+  $slides = @(((Get-Content -LiteralPath $tf -Encoding UTF8 -Raw) -replace "`r", "").Trim() -split "\n\s*\n")
+  # 素材を集める
+  $files = @()
   if ($素材.Count -eq 0) {
-    # 番号の指定がなければ、ダウンロード・デスクトップの「MMDD〇〇」フォルダの素材を名前順に全部使う
-    $sd = Get-ChildItem "$HOME\Downloads", $UBDesk -Directory -Recurse -Depth 2 -Filter "$日付*" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notlike "*\制作\*" } | Select-Object -First 1
-    if (-not $sd) { Write-Host "ダウンロードかデスクトップに「$日付〇〇」の素材フォルダがありません" -ForegroundColor Red; return }
-    $k0 = 0; Get-ChildItem -LiteralPath $sd.FullName -File | Where-Object { $_.Extension -match '\.(mp4|mov|jpg|jpeg|png|webp)$' } | Sort-Object Name | % { $k0++; $map[$k0] = $_.FullName }
-    $素材 = @(1..$k0)
-    Write-Host "素材フォルダ：$($sd.FullName)（$k0 個）" -ForegroundColor Cyan
+    $okExt = '\.(mp4|mov|jpg|jpeg|png|webp)$'
+    $dirs = @()
+    if (Test-Path -LiteralPath "$W\画像") { $dirs += Get-Item -LiteralPath "$W\画像" }
+    $dirs += @(Get-ChildItem "$HOME\Downloads", $UBDesk -Directory -Recurse -Depth 2 -Filter "$日付*" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '[\\/]制作[\\/]' })
+    $sd = $dirs | Where-Object { @(Get-ChildItem -LiteralPath $_.FullName -File | Where-Object { $_.Extension -match $okExt }).Count -gt 0 } | Select-Object -First 1
+    if (-not $sd) { Write-Host "画像がありません。制作\$日付 の中に「画像」フォルダを作って入れてください" -ForegroundColor Red; return }
+    $files = @(Get-ChildItem -LiteralPath $sd.FullName -File | Where-Object { $_.Extension -match $okExt } | Sort-Object Name | ForEach-Object { $_.FullName })
+    Write-Host "素材フォルダ：$($sd.FullName)（$($files.Count) 個）" -ForegroundColor Cyan
   } else {
-    $mapf = "$UBDesk\素材一覧\番号と名前.txt"
+    $mapf = "$UBDesk\素材一覧\番号と名前.txt"; $map = @{}
     if (-not (Test-Path -LiteralPath $mapf)) { Write-Host "$mapf がありません（先に素材一覧を作る）" -ForegroundColor Red; return }
-    Get-Content -LiteralPath $mapf -Encoding UTF8 | % { if ($_ -match '^(\d+)\s+(.+)$') { $map[[int]$matches[1]] = $matches[2] } }
+    Get-Content -LiteralPath $mapf -Encoding UTF8 | ForEach-Object { if ($_ -match '^(\d+)\s+(.+)$') { $map[[int]$matches[1]] = $matches[2] } }
+    foreach ($n in $素材) {
+      if (-not $map.ContainsKey($n)) { Write-Host "番号 $n が番号と名前.txt にありません" -ForegroundColor Red; return }
+      $src = if ([IO.Path]::IsPathRooted($map[$n])) { $map[$n] } else { "$HOME\Downloads\$($map[$n])" }
+      if (-not (Test-Path -LiteralPath $src)) { Write-Host "見つかりません：$src" -ForegroundColor Red; return }
+      $files += $src
+    }
   }
-  $font = @("yumindb.ttf", "yumin.ttf", "msmincho.ttc") | % { "$env:WINDIR\Fonts\$_" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+  $font = @("yumindb.ttf", "yumin.ttf", "msmincho.ttc") | ForEach-Object { "$env:WINDIR\Fonts\$_" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
   if (-not $font) { Write-Host "游明朝のフォントが見つかりません" -ForegroundColor Red; return }
   $ff = ($font -replace '\\', '/') -replace ':', '\:'
-  # 1) 素材を 1920x1080・25fps にそろえる（画像＝20秒＋前後フェード、動画＝そのまま）
   $tmp = "$W\_tmp"; New-Item -ItemType Directory -Force $tmp | Out-Null; Remove-Item "$tmp\*" -ErrorAction SilentlyContinue
-  $parts = @(); $k = 0
-  foreach ($n in $素材) {
-    if (-not $map.ContainsKey($n)) { Write-Host "番号 $n が番号と名前.txt にありません" -ForegroundColor Red; return }
-    $src = if ([IO.Path]::IsPathRooted($map[$n])) { $map[$n] } else { "$HOME\Downloads\$($map[$n])" }
-    if (-not (Test-Path -LiteralPath $src)) { Write-Host "見つかりません：$src" -ForegroundColor Red; return }
-    $k++; $o = "$tmp\{0:D3}.mp4" -f $k
-    Write-Host "素材 $n を準備中：$($map[$n])" -ForegroundColor Cyan
-    if ($src -match '\.(jpg|jpeg|png|webp)$') {
-      # 画像は20秒。ゆっくり寄っていく動き（約15%）＋前後フェード。-動きなし で静止画のまま
-      if ($動きなし) { $mv = "fps=25" } else { $mv = "scale=3840:2160,zoompan=z='min(1+0.0003*on,1.15)':d=500:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080:fps=25" }
-      $lp = @(); if ($動きなし) { $lp = @("-loop", "1", "-t", "20") }
-      ffmpeg -hide_banner -loglevel error @lp -i $src -an -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,$mv,format=yuv420p,fade=t=in:st=0:d=1,fade=t=out:st=19:d=1" -t 20 -c:v libx264 -b:v 2000k -preset fast -y $o
-    } else {
-      # アニメーション化した動画は、そのまま並べる（フェードなし。-遅く 2 で2倍ゆっくりにもできる）
-      ffmpeg -hide_banner -loglevel error -i $src -an -vf "setpts=$遅く*PTS,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=25,format=yuv420p" -c:v libx264 -b:v 2000k -preset fast -y $o
+  $isImg = '\.(jpg|jpeg|png|webp)$'
+  # 素材1つの長さ（画像＝20秒、動画＝そのまま×遅く）と、テロップが終わる時刻
+  $durs = @(); foreach ($p in $files) { if ($p -match $isImg) { $durs += 20.0 } else { $durs += (_UBDur $p) * $遅く } }
+  $sum = ($durs | Measure-Object -Sum).Sum
+  $tele = 0.5 + $slides.Count * $秒
+  if ($sum * 2 -lt $tele + 60) { Write-Host "画像が足りません（テロップは $tele 秒。あと $([math]::Ceiling(($tele + 60 - $sum * 2) / 40)) 枚足してください）" -ForegroundColor Red; return }
+
+  # 見本：テロップを1枚ずつ、下に来る素材の上にのせて、1枚の画像に並べる
+  if ($見本) {
+    $no = 0
+    foreach ($sl in $slides) {
+      $mid = (0.5 + ($no + 0.5) * $秒) % $sum; $k = 0
+      while ($k -lt $files.Count - 1 -and $mid -ge $durs[$k]) { $mid -= $durs[$k]; $k++ }
+      $no++; $seek = @(); if ($files[$k] -notmatch $isImg) { $seek = @("-ss", "$([math]::Round($mid / $遅く, 2))") }
+      $dt = _UBTelop $sl $no $ff $tmp 0 0 $大きさ
+      ffmpeg -nostdin -hide_banner -loglevel error @seek -i $files[$k] -frames:v 1 -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,$dt,scale=960:540,pad=976:556:8:8:color=white,format=yuvj420p" -q:v 2 -y ("$tmp\m{0:D3}.jpg" -f $no)
+      if (-not (Test-Path -LiteralPath ("$tmp\m{0:D3}.jpg" -f $no))) { Write-Host "$no 枚目の見本が作れませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return }
     }
+    $rows = [math]::Ceiling($slides.Count / 3)
+    ffmpeg -nostdin -hide_banner -loglevel error -framerate 1 -i "_tmp/m%03d.jpg" -vf "tile=3x$($rows):color=white" -frames:v 1 -q:v 2 -y "テロップ見本_$日付.jpg"
+    Write-Host "見本ができました：$W\テロップ見本_$日付.jpg（左上から順に $($slides.Count) 枚）" -ForegroundColor Green
+    Write-Host "まだ動画は作っていません。はみ出しや画像の順番を見てください" -ForegroundColor Yellow
+    if ($env:OS -eq "Windows_NT") { Invoke-Item -LiteralPath "$W\テロップ見本_$日付.jpg" }
+    return
+  }
+
+  # Filmoraの書き出し（vMMDD.mp4）は上書きしない。試しは名前を分ける（2026-11-08 試しの映像が公開された失敗から）
+  $outv = if ($試し) { "試し_$日付.mp4" } else { "vテロップ_$日付.mp4" }
+  if (-not $試し -and -not $完成しない) {
+    if (-not (Get-ChildItem -LiteralPath $W -Filter "音源_$日付*.m4a")) { Write-Host "音源_$日付.m4a が $W にありません（先に 宇宙音源 $日付）" -ForegroundColor Red; return }
+    $need = [math]::Ceiling((_UBSec $長さ) * 625000 * 1.15 / 1GB); $free = [math]::Floor((Get-Item -LiteralPath $W).PSDrive.Free / 1GB)
+    if ($free -lt $need) { Write-Host "パソコンの空きが足りません（空き $free GB・必要 約 $need GB）" -ForegroundColor Red; return }
+  }
+  if (Test-Path -LiteralPath "$W\$outv") { try { Remove-Item -LiteralPath "$W\$outv" -ErrorAction Stop } catch { Write-Host "$outv が再生中などで開いています。閉じてからもう一度どうぞ" -ForegroundColor Red; return } }
+  # 1) 素材を 1920x1080・25fps にそろえる
+  $parts = @(); $k = 0
+  foreach ($src in $files) {
+    $k++; $o = "$tmp\{0:D3}.mp4" -f $k
+    Write-Host "素材 $k / $($files.Count) を準備中：$(Split-Path $src -Leaf)" -ForegroundColor Cyan
+    if ($src -match $isImg) {
+      # 画像は20秒。ゆっくり寄っていく動き（約15%）＋前後1秒フェード
+      $lp = @(); $mv = "scale=3840:2160,zoompan=z='min(1+0.0003*on,1.15)':d=500:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080:fps=25"
+      if ($動きなし) { $mv = "fps=25"; $lp = @("-loop", "1", "-t", "20") }
+      ffmpeg -nostdin -hide_banner -loglevel error @lp -i $src -an -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,$mv,setsar=1,format=yuv420p,fade=t=in:st=0:d=1,fade=t=out:st=19:d=1" -t 20 -c:v libx264 -b:v 8000k -preset fast -y $o
+    } else {
+      ffmpeg -nostdin -hide_banner -loglevel error -i $src -an -vf "setpts=$遅く*PTS,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=25,setsar=1,format=yuv420p" -c:v libx264 -b:v 8000k -preset fast -y $o
+    }
+    if (-not (Test-Path -LiteralPath $o)) { Write-Host "この素材が読めませんでした：$src" -ForegroundColor Red; return }
     $parts += $o
   }
   # 素材を2回つなぐ（テロップの下の素材もループ部分に入るように）
-  $l = @(); foreach ($p in ($parts + $parts)) { $l += _UBLine $p }
+  $l = @(); foreach ($p in ($parts + $parts)) { $l += "file '$(Split-Path $p -Leaf)'" }
   [IO.File]::WriteAllLines("$tmp\list.txt", $l, $UBEnc)
-  ffmpeg -hide_banner -loglevel error -f concat -safe 0 -i "$tmp\list.txt" -c copy -y "$tmp\base.mp4"
-  # 2) テロップ（1行ずつ中央ぞろえ・游明朝・クリーム色＋黒ふち・1秒フェード）
-  $slides = ((Get-Content -LiteralPath $tf -Encoding UTF8 -Raw) -replace "`r", "").Trim() -split "\n\s*\n"
-  $tele = 0.5 + $slides.Count * $秒
-  if ((_UBDur "$tmp\base.mp4") -lt $tele + 60) { Write-Host "素材が短すぎます（テロップ $tele 秒より1分以上長くなるよう、素材の番号を足してください）" -ForegroundColor Red; return }
-  $f = @(); $i = 0; $j = 0
-  foreach ($sl in $slides) {
-    $i++; $S = 0.5 + ($i - 1) * $秒; $E = $S + $秒
-    $a = "if(lt(t,$S+1),t-$S,if(lt(t,$E-1),1,$E-t))"
-    $big = @(); $small = @()
-    foreach ($ln in ($sl -split "\n")) { if ($ln -match '^小）(.+)$') { $small += $matches[1] } elseif ($ln.Trim()) { $big += $ln.Trim() } }
-    $lh = 100; $y0 = 540 - ($big.Count * $lh) / 2
-    $r = 0
-    foreach ($tx in $big) {
-      $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $tx, $UBEnc)
-      $f += "drawtext=fontfile='$ff':textfile='_tmp/t$j.txt':fontsize=68:fontcolor=0xF2DDB0:borderw=5:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh):alpha='$a':enable='between(t,$S,$E)'"
-      $r++
-    }
-    foreach ($tx in $small) {
-      $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $tx, $UBEnc)
-      $f += "drawtext=fontfile='$ff':textfile='_tmp/t$j.txt':fontsize=40:fontcolor=0xF2DDB0:borderw=3:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh + 20):alpha='$a':enable='between(t,$S,$E)'"
-      $r++
-    }
-  }
-  $vf = $f -join ","
+  ffmpeg -nostdin -hide_banner -loglevel error -f concat -safe 0 -i "_tmp/list.txt" -c copy -y "_tmp/base.mp4"
+  # 2) テロップを入れる
+  $f = @(); $no = 0
+  foreach ($sl in $slides) { $st = 0.5 + $no * $秒; $no++; $f += _UBTelop $sl $no $ff $tmp $st ($st + $秒) $大きさ }
   Write-Host "テロップを入れています（$($slides.Count)枚・1枚 $秒 秒）…" -ForegroundColor Cyan
-  ffmpeg -hide_banner -loglevel error -stats -i "$tmp\base.mp4" -vf $vf -c:v libx264 -b:v 2000k -preset fast -an -y "v$日付.mp4"
-  if (-not (Test-Path -LiteralPath "$W\v$日付.mp4")) { Write-Host "テロップ入りの映像が作れませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return }
+  ffmpeg -nostdin -hide_banner -loglevel error -stats -i "_tmp/base.mp4" -vf ($f -join ",") -c:v libx264 -profile:v high -level 4.1 -b:v 5000k -preset fast -an -y $outv
+  if (-not (Test-Path -LiteralPath "$W\$outv")) { Write-Host "テロップ入りの映像が作れませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return }
+  Remove-Item "$tmp\*" -ErrorAction SilentlyContinue
   $ip = [math]::Ceiling($tele) + 2
-  Write-Host "できました：v$日付.mp4（テロップ終了 $tele 秒 → inpoint $ip）" -ForegroundColor Green
-  if ($完成しない) { "次：宇宙完成 $日付 $ip"; return }
-  宇宙完成 $日付 $ip -長さ $長さ -映像 "v$日付.mp4"
+  Write-Host "できました：$outv（テロップ終了 $tele 秒）" -ForegroundColor Green
+  if ($試し) { Write-Host "これは見くらべ用です。アップしないでください" -ForegroundColor Yellow; return }
+  if ($完成しない) { "次：宇宙完成 $日付 $ip -映像 $outv"; return }
+  宇宙完成 $日付 $ip -長さ $長さ -映像 $outv
 }
 
 # ショート動画（縦1080x1920・約20〜25秒）をテロップと背景1枚から作る
