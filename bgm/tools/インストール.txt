@@ -208,7 +208,22 @@ function 素材一覧 {
 # 使い方）1. 宇宙テロップ 1229 -見本 -文 （テロップの文。1枚ごとに空行。行の頭に「小）」で小さい文字） → テロップ見本_1229.jpg で文字を確認
 #         2. 宇宙テロップ 1229          → 映像 vテロップ_1229.mp4 と 完成_1229.mp4 まで作る
 #     -試し（試し_1229.mp4 だけを作る。Filmoraの映像や完成には触らない）  -長さ 09:00:00  -秒 20（テロップ1枚の秒数）
-#     -素材 3,7,12（素材一覧の番号で選ぶ）  -遅く 2（動画を2倍ゆっくり）  -動きなし（画像を動かさない）  -完成しない（映像だけ）
+#     -素材 3,7,12（素材一覧の番号で選ぶ）  -遅く 2（動画を2倍ゆっくり）  -キラキラ 1（金色の光の粒。0でなし・2で明るく）  -動きなし（画像を動かさない）  -完成しない（映像だけ）
+function _UBKira {
+  # 金色のキラキラの元（白黒・60秒でつなぎ目なし）。初回だけ作って 制作\_キラキラ.mp4 にためておく
+  $k = "$UBDesk\制作\_キラキラ.mp4"
+  if (Test-Path -LiteralPath $k) { return $k }
+  Write-Host "キラキラの元を作っています（初回だけ・数分）…" -ForegroundColor Cyan
+  $g = "[0:v]format=gray,geq=lum='st(0,abs(mod(sin(X*12.9898+Y*78.233)*43758.5453,1)));if(lt(ld(0),0.0011)*between(Y,12,347),st(1,ld(0)/0.0011);(90+165*mod(ld(1)*37,1))*pow(sin(PI*N*(6+floor(ld(1)*9))/1500+ld(1)*50),4),0)',scale=1920:1080:flags=bicubic,format=gray,split[a][b];[a]gblur=sigma=1.6,lut=y='min(255,val*4)',format=gray[c];[b]gblur=sigma=9,lut=y='min(255,val*14)',format=gray[d];[c][d]blend=all_mode=screen,format=gray,scroll=vertical=-0.000666667,format=gray,format=yuv420p[v]"
+  # 途中で止めても壊れたファイルが残らないよう、別名で作ってから名前を変える
+  $kt = "$UBDesk\制作\_キラキラ_作成中.mp4"
+  ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i "color=c=black:s=640x360:r=25:d=60" -filter_complex $g -map "[v]" -c:v libx264 -preset veryfast -crf 20 -y $kt
+  if ($LASTEXITCODE -ne 0) { return "" }
+  Move-Item -LiteralPath $kt $k -Force
+  return $k
+}
+# 映像にキラキラを重ねてから、テロップを入れるフィルター（入力：0=映像 1=キラキラ 2=金色）
+function _UBKiraFilter($pre, $post, $amt) { "[0:v]$pre[b];[1:v]format=gray,lut=y='min(255,val*$amt)'[m];[2:v]format=yuva420p[g];[g][m]alphamerge[sp];[b][sp]overlay=format=auto:shortest=1,$post[vo]" }
 function _UBTelop($sl, $no, $ff, $tmp, $st, $en, $size) {
   # テロップ1枚分の drawtext を返す（1行ずつ中央・クリーム色＋黒ふち。長い行は自動で小さく）。$en が 0 なら出しっぱなし（見本用）
   $big = @(); $small = @(); $res = @()
@@ -230,7 +245,7 @@ function _UBTelop($sl, $no, $ff, $tmp, $st, $en, $size) {
   $res -join ","
 }
 function 宇宙テロップ {
-  param([Parameter(Mandatory)][string]$日付, [string]$文 = "", [int[]]$素材 = @(), [double]$秒 = 20, [double]$遅く = 1, [string]$長さ = "03:33:33", [int]$大きさ = 68, [switch]$見本, [switch]$試し, [switch]$完成しない, [switch]$動きなし)
+  param([Parameter(Mandatory)][string]$日付, [string]$文 = "", [int[]]$素材 = @(), [double]$秒 = 20, [double]$遅く = 1, [string]$長さ = "03:33:33", [int]$大きさ = 68, [double]$キラキラ = 1, [switch]$見本, [switch]$試し, [switch]$完成しない, [switch]$動きなし)
   $W = "$UBDesk\制作\$日付"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
   $tf = "$W\テロップ_$日付.txt"
   if ($文.Trim()) { [IO.File]::WriteAllText($tf, $文.Trim(), $UBEnc); Write-Host "テロップを保存しました：テロップ_$日付.txt" -ForegroundColor Cyan }
@@ -269,6 +284,9 @@ function 宇宙テロップ {
   $tele = 0.5 + $slides.Count * $秒
   if ($sum * 2 -lt $tele + 60) { Write-Host "画像が足りません（テロップは $tele 秒。あと $([math]::Ceiling(($tele + 60 - $sum * 2) / 40)) 枚足してください）" -ForegroundColor Red; return }
 
+  $kira = ""
+  if ($キラキラ -gt 0) { $kira = _UBKira; if (-not $kira) { Write-Host "キラキラが作れませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return } }
+
   # 見本：テロップを1枚ずつ、下に来る素材の上にのせて、1枚の画像に並べる
   if ($見本) {
     $no = 0
@@ -277,7 +295,10 @@ function 宇宙テロップ {
       while ($k -lt $files.Count - 1 -and $mid -ge $durs[$k]) { $mid -= $durs[$k]; $k++ }
       $no++; $seek = @(); if ($files[$k] -notmatch $isImg) { $seek = @("-ss", "$([math]::Round($mid / $遅く, 2))") }
       $dt = _UBTelop $sl $no $ff $tmp 0 0 $大きさ
-      ffmpeg -nostdin -hide_banner -loglevel error @seek -i $files[$k] -frames:v 1 -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,$dt,scale=960:540,pad=976:556:8:8:color=white,format=yuvj420p" -q:v 2 -y ("$tmp\m{0:D3}.jpg" -f $no)
+      $pre = "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1"; $post = "$dt,scale=960:540,pad=976:556:8:8:color=white,format=yuvj420p"
+      if ($kira) { $kin = @("-ss", "$($no * 5)", "-i", $kira, "-f", "lavfi", "-i", "color=c=0xFFF0B0:s=1920x1080:r=25:d=1"); $va = @("-filter_complex", (_UBKiraFilter $pre $post $キラキラ), "-map", "[vo]") }
+      else { $kin = @(); $va = @("-vf", "$pre,$post") }
+      ffmpeg -nostdin -hide_banner -loglevel error @seek -i $files[$k] @kin @va -frames:v 1 -q:v 2 -y ("$tmp\m{0:D3}.jpg" -f $no)
       if (-not (Test-Path -LiteralPath ("$tmp\m{0:D3}.jpg" -f $no))) { Write-Host "$no 枚目の見本が作れませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return }
     }
     $rows = [math]::Ceiling($slides.Count / 3)
@@ -320,7 +341,9 @@ function 宇宙テロップ {
   $f = @(); $no = 0
   foreach ($sl in $slides) { $st = 0.5 + $no * $秒; $no++; $f += _UBTelop $sl $no $ff $tmp $st ($st + $秒) $大きさ }
   Write-Host "テロップを入れています（$($slides.Count)枚・1枚 $秒 秒）…" -ForegroundColor Cyan
-  ffmpeg -nostdin -hide_banner -loglevel error -stats -i "_tmp/base.mp4" -vf ($f -join ",") -c:v libx264 -profile:v high -level 4.1 -b:v 5000k -preset fast -an -y $outv
+  if ($kira) { $kin = @("-stream_loop", "-1", "-i", $kira, "-f", "lavfi", "-i", "color=c=0xFFF0B0:s=1920x1080:r=25"); $va = @("-filter_complex", (_UBKiraFilter "null" (($f -join ",") + ",format=yuv420p") $キラキラ), "-map", "[vo]") }
+  else { $kin = @(); $va = @("-vf", ($f -join ",")) }
+  ffmpeg -nostdin -hide_banner -loglevel error -stats -i "_tmp/base.mp4" @kin @va -c:v libx264 -profile:v high -level 4.1 -b:v 5000k -preset fast -an -y $outv
   if (-not (Test-Path -LiteralPath "$W\$outv")) { Write-Host "テロップ入りの映像が作れませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return }
   Remove-Item "$tmp\*" -ErrorAction SilentlyContinue
   $ip = [math]::Ceiling($tele) + 2
