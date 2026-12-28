@@ -293,7 +293,7 @@ function 宇宙テロップ {
     foreach ($sl in $slides) {
       $mid = (0.5 + ($no + 0.5) * $秒) % $sum; $k = 0
       while ($k -lt $files.Count - 1 -and $mid -ge $durs[$k]) { $mid -= $durs[$k]; $k++ }
-      $no++; $seek = @(); if ($files[$k] -notmatch $isImg) { $seek = @("-ss", "$([math]::Round($mid / $遅く, 2))") }
+      $no++; $seek = @(); if ($files[$k] -notmatch $isImg) { $seek = @("-ss", "$([math]::Round($mid / $遅く / 2, 2))") }
       $dt = _UBTelop $sl $no $ff $tmp 0 0 $大きさ
       $pre = "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1"; $post = "$dt,scale=960:540,pad=976:556:8:8:color=white,format=yuvj420p"
       if ($kira) { $kin = @("-ss", "$($no * 5)", "-i", $kira, "-f", "lavfi", "-i", "color=c=0xFFF0B0:s=1920x1080:r=25:d=1"); $va = @("-filter_complex", (_UBKiraFilter $pre $post $キラキラ), "-map", "[vo]") }
