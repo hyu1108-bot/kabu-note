@@ -361,7 +361,7 @@ function 宇宙テロップ {
   } else { $fc += "[$last]$dts" }
   [IO.File]::WriteAllText("$tmp\filter.txt", $fc, $UBEnc)
   # くり返しの頭（$ip 秒）にキーフレームを置く
-  ffmpeg -nostdin -hide_banner -loglevel error -stats @vin @kin -filter_complex_script "_tmp/filter.txt" -map "[vo]" -t $total -force_key_frames "$ip" -c:v libx264 -profile:v high -level 4.1 -b:v 5000k -preset fast -an -y $outv
+  ffmpeg -nostdin -hide_banner -loglevel error -stats @vin @kin "-/filter_complex" "_tmp/filter.txt" -map "[vo]" -t $total -force_key_frames "$ip" -c:v libx264 -profile:v high -level 4.1 -b:v 5000k -preset fast -an -y $outv
   if (-not (Test-Path -LiteralPath "$W\$outv")) { Write-Host "テロップ入りの映像が作れませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return }
   Remove-Item "$tmp\*" -ErrorAction SilentlyContinue
   Write-Host "できました：$outv（テロップ終了 $tele 秒）" -ForegroundColor Green
