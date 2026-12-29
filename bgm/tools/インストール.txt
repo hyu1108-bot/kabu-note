@@ -356,7 +356,7 @@ function 宇宙テロップ {
   $f = @(); $no = 0
   foreach ($sl in $slides) { $st = 0.5 + $no * $秒; $no++; $f += _UBTelop $sl $no $ff $tmp $st ($st + $秒) $大きさ }
   Write-Host "テロップを入れています（$($slides.Count)枚・1枚 $秒 秒）…" -ForegroundColor Cyan
-  $dts = "fade=t=in:st=0:d=2," + ($f -join ",") + ",format=yuv420p[vo]"  # 最初だけ黒からゆっくり明るく（くり返しには入らない）; $kin = @()
+  $dts = "fade=t=in:st=0:d=2," + ($f -join ",") + ",format=yuv420p[vo]"; $kin = @()
   if ($kira) {
     $kin = @("-stream_loop", "-1", "-i", $kira, "-f", "lavfi", "-i", "color=c=0xFFF0B0:s=1920x1080:r=25")
     $fc += "[$($n):v]format=gray,lut=y='min(255,val*$キラキラ)'[km];[$($n + 1):v]format=yuva420p[kg];[kg][km]alphamerge[sp];[$last][sp]overlay=format=auto:shortest=1,$dts"
