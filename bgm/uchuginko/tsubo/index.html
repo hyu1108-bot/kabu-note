@@ -55,9 +55,10 @@ textarea{min-height:90px;resize:vertical}
 .jars svg{width:100%;max-width:170px}
 .ng{color:var(--muted)}.ok{color:var(--gold);font-weight:700}
 .bigstone{font-family:"Shippori Mincho",serif;font-size:26px;font-weight:700;text-align:center;padding:18px;background:linear-gradient(135deg,#f6d98a,#c99a32);border-radius:40px 46px 38px 50px;color:#2a1d05;box-shadow:0 0 30px #ffd97a44}
-#jarBox svg{width:100%;max-width:420px;display:block;margin:0 auto}
+#jarBox svg,#revBox svg{width:100%;max-width:420px;display:block;margin:0 auto}
 .drop{opacity:0;transform:translateY(-260px);transition:transform .9s cubic-bezier(.3,1.4,.6,1),opacity .3s}
 .drop.in{opacity:1;transform:none}
+.out{fill:#e9b75a;stroke:#ff9d8a;stroke-width:3;stroke-dasharray:6 4}
 .hint{font-size:14px;color:var(--muted)}
 .kw{display:flex;flex-wrap:wrap;gap:7px}
 .kw button{width:auto;padding:7px 13px;font-size:15px;font-weight:400;border-radius:20px;background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
@@ -143,6 +144,11 @@ textarea{min-height:90px;resize:vertical}
   <div class="bigstone" id="bigOne"></div>
   <div class="box" id="jarBox"></div>
   <p class="quiet" id="jarMsg" style="color:var(--ink);font-size:16px">&nbsp;</p>
+  <div id="revWrap" style="display:none">
+    <h2 style="margin:18px 0 10px">もし、砂から入れていたら……</h2>
+    <div class="box" id="revBox"></div>
+    <p class="quiet" id="revMsg" style="color:var(--ink);font-size:16px;margin-top:16px">&nbsp;</p>
+  </div>
   <button id="toRefl" style="display:none" onclick="go('s3')">ふりかえりを書く</button>
 </section>
 
@@ -195,30 +201,60 @@ function setAside(){
 }
 const bigIdx=()=>items.findIndex((_,i)=>!aside.includes(i));
 
+/* 長い言葉は2〜3行に分け、それでも入らなければ字を小さくして、石の中におさめる（y は文字のまん中） */
+const CUT={"おいしいごはん":["おいしい","ごはん"],"ひとりの時間":["ひとりの","時間"],"心のゆとり":["心の","ゆとり"],"地域・社会":["地域・","社会"]};
+const escT=t=>t.replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+function fit(x,y,t,sz,w,c="#1c1406",maxLines=3){
+  let best=null;
+  for(let n=1;n<=maxLines;n++){
+    const a=[...t],per=Math.ceil(a.length/n);let L=[];
+    for(let i=0;i<a.length;i+=per)L.push(a.slice(i,i+per).join(""));
+    if(n===2&&CUT[t])L=CUT[t];
+    const s=Math.min(sz,w/Math.max(...L.map(l=>[...l].length)));
+    if(!best||s>best.s+.5)best={s,L};
+  }
+  const{s,L}=best,h=s*1.15;
+  return L.map((l,i)=>`<text x="${x}" y="${(y+(i-(L.length-1)/2)*h+s*.36).toFixed(1)}" font-size="${s.toFixed(1)}" text-anchor="middle" fill="${c}" font-weight="bold">${escT(l)}</text>`).join("");
+}
 /* ツボに入れる：大きな石 → 中くらいの石(3回目) → 小石(2回目) → 砂(1回目) */
 function fillJar(){
-  go("s4");$("toRefl").style.display="none";$("bigOne").textContent=$("bigOne2").textContent="🪨 "+items[bigIdx()];$("jarMsg").innerHTML="&nbsp;";
+  go("s4");$("revWrap").style.display="none";$("toRefl").style.display="none";$("bigOne").textContent=$("bigOne2").textContent="🪨 "+items[bigIdx()];$("jarMsg").innerHTML="&nbsp;";
   const big=items[bigIdx()],mid=order[2].map(i=>items[i]),small=order[1].map(i=>items[i]),sand=order[0].map(i=>items[i]);
-  const esc=t=>t.replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
-  const lab=(x,y,t,sz,c="#1c1406")=>`<text x="${x}" y="${y}" font-size="${sz}" text-anchor="middle" fill="${c}" font-weight="bold">${esc(t)}</text>`;
+  const esc=escT;
   $("jarBox").innerHTML=`<svg viewBox="0 0 320 380">
     <path d="M95 30h130v22c0 10 60 32 60 96v170c0 22-16 34-38 34H73c-22 0-38-12-38-34V148c0-64 60-86 60-96z" fill="#ffffff0d" stroke="#f6d98a" stroke-width="4"/>
-    <g class="drop" id="d0"><ellipse cx="160" cy="292" rx="88" ry="54" fill="#e9b75a"/><ellipse cx="140" cy="276" rx="40" ry="14" fill="#fbe2a4" opacity=".7"/>${lab(160,300,big,20)}</g>
-    <g class="drop" id="d1"><ellipse cx="96" cy="200" rx="52" ry="34" fill="#b8b2c8"/>${lab(96,206,mid[0],14)}<ellipse cx="224" cy="200" rx="52" ry="34" fill="#b8b2c8"/>${lab(224,206,mid[1],14)}</g>
-    <g class="drop" id="d2"><circle cx="160" cy="174" r="27" fill="#9d98b2"/>${lab(160,179,small[0],12)}<circle cx="66" cy="262" r="24" fill="#9d98b2"/>${lab(66,266,small[1],11)}<circle cx="254" cy="262" r="24" fill="#9d98b2"/>${lab(254,266,small[2],11)}</g>
+    <g class="drop" id="d0"><ellipse cx="160" cy="292" rx="88" ry="54" fill="#e9b75a"/><ellipse cx="140" cy="276" rx="40" ry="14" fill="#fbe2a4" opacity=".7"/>${fit(160,293,big,20,150)}</g>
+    <g class="drop" id="d1"><ellipse cx="96" cy="200" rx="52" ry="34" fill="#b8b2c8"/>${fit(96,200,mid[0],14,88)}<ellipse cx="224" cy="200" rx="52" ry="34" fill="#b8b2c8"/>${fit(224,200,mid[1],14,88)}</g>
+    <g class="drop" id="d2"><circle cx="160" cy="174" r="27" fill="#9d98b2"/>${fit(160,174,small[0],12,46)}<circle cx="66" cy="262" r="24" fill="#9d98b2"/>${fit(66,262,small[1],11,43)}<circle cx="254" cy="262" r="24" fill="#9d98b2"/>${fit(254,262,small[2],11,43)}</g>
     <g class="drop" id="d3"><path d="M50 124c36-8 74 6 110 0s74-10 110 0v16H50z" fill="#d9c18a" opacity=".9"/>
       ${[...Array(60)].map((_,k)=>`<circle cx="${50+Math.random()*220}" cy="${140+Math.random()*208}" r="1.6" fill="#f6d98a"/>`).join("")}
-      ${lab(88,116,sand[0],12,"#f6d98a")}${lab(160,110,sand[1],12,"#f6d98a")}${lab(232,116,sand[2],12,"#f6d98a")}</g>
+      ${fit(88,108,sand[0],12,68,"#f6d98a",2)}${fit(160,104,sand[1],12,68,"#f6d98a",2)}${fit(232,108,sand[2],12,68,"#f6d98a",2)}</g>
   </svg>`;
   const msgs=[`まず、大きな石「${big}」`,`次に、中くらいの石「${mid.join("」「")}」`,`すき間に、小石「${small.join("」「")}」`,`最後に、砂「${sand.join("」「")}」`];
   [0,1,2,3].forEach(k=>setTimeout(()=>{$("d"+k).classList.add("in");$("jarMsg").textContent=msgs[k]},400+k*1500));
   setTimeout(()=>{
-    $("jarMsg").innerHTML="<b>9つ ぜんぶ、ツボに入りました。</b><br>大きな石を先に入れれば、ほかの大切なものも、ちゃんと入ります。<br>来年も、豊かさを楽しめる一年になりますように。";
-    $("toRefl").style.display="block";
+    $("jarMsg").innerHTML="<b>9つ ぜんぶ、ツボに入りました。</b><br>大きな石を先に入れれば、ほかの大切なものも、ちゃんと入ります。";
   },400+4*1500+400);
+  setTimeout(()=>showReverse(big,mid,small,sand),400+4*1500+3200); // 「ぜんぶ入った」を読む時間をとってから
+}
+/* 逆の順番：砂 → 小石 → 中くらいの石 → 大きな石は入らない */
+function showReverse(big,mid,small,sand){
+  $("revWrap").style.display="block";$("revMsg").innerHTML="&nbsp;";
+  $("revBox").innerHTML=`<svg viewBox="0 0 320 420">
+    <path d="M95 70h130v22c0 10 60 32 60 96v170c0 22-16 34-38 34H73c-22 0-38-12-38-34V188c0-64 60-86 60-96z" fill="#ffffff0d" stroke="#8f8aa6" stroke-width="4"/>
+    <g class="drop" id="r0"><path d="M38 250h244v108c0 20-14 32-36 32H74c-22 0-36-12-36-32z" fill="#d9c18a"/>
+      ${[...Array(70)].map(()=>`<circle cx="${50+Math.random()*220}" cy="${258+Math.random()*124}" r="1.6" fill="#b8984f"/>`).join("")}${fit(160,322,"砂："+sand.join("・"),13,216,"#1c1406",2)}</g>
+    <g class="drop" id="r1">${[90,160,230].map((x,i)=>`<circle cx="${x}" cy="221" r="28" fill="#9d98b2"/>${fit(x,221,small[i],12,50)}`).join("")}</g>
+    <g class="drop" id="r2">${[108,212].map((x,i)=>`<ellipse cx="${x}" cy="150" rx="48" ry="30" fill="#b8b2c8"/>${fit(x,150,mid[i],14,80)}`).join("")}</g>
+    <g class="drop" id="r3"><ellipse cx="160" cy="42" rx="88" ry="38" class="out"/>${fit(160,42,big,18,150)}<text x="160" y="106" font-size="15" text-anchor="middle" fill="#ff9d8a" font-weight="bold">入らない……</text></g>
+  </svg>`;
+  const m=["まず、砂でいっぱいに","すき間がどんどん減って","中くらいの石まで入れると",`大きな石「${big}」は、もう入りません。`];
+  setTimeout(()=>$("revWrap").scrollIntoView({behavior:"smooth"}),200);
+  [0,1,2,3].forEach(k=>setTimeout(()=>{$("r"+k).classList.add("in");$("revMsg").textContent=m[k]},700+k*1300));
+  setTimeout(()=>{$("revMsg").innerHTML=`同じ9つでも、入れる順番で、<br>いちばん大切なものが入らなくなります。<br><b>「${escT(big)}」を、いちばん先に。</b><br>来年も、豊かさを楽しめる一年になりますように。`;$("toRefl").style.display="block"},700+4*1300+400);
 }
 function showSum(){
-  const esc=t=>t.replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+  const esc=escT;
   const big=items[bigIdx()],f=k=>order[k].map(i=>items[i]).join("、");
   $("legend").innerHTML=`<div><b>大きな石</b>${esc(big)}</div><div><b>中くらいの石</b>${esc(f(2))}</div><div><b>小石</b>${esc(f(1))}</div><div><b>砂</b>${esc(f(0))}</div><div style="margin-top:6px"><b>来年の一歩</b>${esc($("next").value.trim()||"（未記入）")}</div>`+[1,2,3].filter(k=>qv(k)).map(k=>`<div style="margin-top:4px"><b style="display:block">${QS[k-1]}</b>${esc(qv(k))}</div>`).join("");
   go("s5");
