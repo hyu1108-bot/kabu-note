@@ -234,8 +234,8 @@ function _UBTelop($sl, $no, $ff, $tmp, $st, $en, $size) {
   $fs = [math]::Min($size, [math]::Floor(1840 / $mx)); $lh = [math]::Round($fs * 1.4)
   $sfs = 0; if ($small.Count) { $sx = ($small | ForEach-Object { $_.Length } | Measure-Object -Maximum).Maximum; $sfs = [math]::Min([math]::Floor($size * 0.55), [math]::Floor(1700 / $sx)) }
   $sh = [math]::Round($sfs * 1.45); $y0 = [math]::Round(540 - ($big.Count * $lh + $small.Count * $sh) / 2); $r = 0
-  # 黒の太ふち → 同じ字に同じ色の細ふちを重ねて、太字に見せる
-  $bw = [math]::Round($fs * 0.095); $bt = [math]::Max(1, [math]::Round($fs * 0.018))
+  # 黒の太ふち → 同じ字を重ねる（12/29 字がつぶれると本人 → 太らせるのをやめた）
+  $bw = [math]::Round($fs * 0.08); $bt = 0
   foreach ($tx in $big) {
     $nm = "t$($no)_$r.txt"; [IO.File]::WriteAllText("$tmp\$nm", $tx, $UBEnc)
     $pos = "x=(w-text_w)/2:y=$($y0 + $r * $lh)$time"; $r++
