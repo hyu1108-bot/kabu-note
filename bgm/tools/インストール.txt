@@ -252,7 +252,7 @@ function _UBTelop($sl, $no, $ff, $tmp, $st, $en, $size) {
   $res -join ","
 }
 function 宇宙テロップ {
-  param([Parameter(Mandatory)][string]$日付, [string]$文 = "", [int[]]$素材 = @(), [double]$秒 = 14, [double]$フェード = 3, [double]$遅く = 1, [string]$長さ = "03:33:33", [int]$大きさ = 140, [double]$キラキラ = 1, [switch]$見本, [switch]$試し, [switch]$完成しない, [switch]$動きなし)
+  param([Parameter(Mandatory)][string]$日付, [string]$文 = "", [int[]]$素材 = @(), [double]$秒 = 14, [double]$初め = 8, [double]$フェード = 3, [double]$遅く = 1, [string]$長さ = "03:33:33", [int]$大きさ = 140, [double]$キラキラ = 1, [switch]$見本, [switch]$試し, [switch]$完成しない, [switch]$動きなし)
   $W = "$UBDesk\制作\$日付"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
   $tf = "$W\テロップ_$日付.txt"
   if ($文.Trim()) { [IO.File]::WriteAllText($tf, $文.Trim(), $UBEnc); Write-Host "テロップを保存しました：テロップ_$日付.txt" -ForegroundColor Cyan }
@@ -288,7 +288,7 @@ function 宇宙テロップ {
   # 素材1つの長さ（画像＝20秒、動画＝そのまま×遅く）と、テロップが終わる時刻
   $durs = @(); foreach ($p in $files) { if ($p -match $isImg) { $durs += 20.0 } else { $durs += (_UBDur $p) * $遅く } }
   $sum = ($durs | Measure-Object -Sum).Sum
-  $tele = 0.5 + $slides.Count * $秒
+  $tele = 0.5 + $初め + ($slides.Count - 1) * $秒
   if ($sum -lt 60) { Write-Host "画像が足りません（合わせて60秒以上。画像1枚＝20秒なので、3枚以上入れてください）" -ForegroundColor Red; return }
 
   $kira = ""
@@ -298,7 +298,7 @@ function 宇宙テロップ {
   if ($見本) {
     $no = 0
     foreach ($sl in $slides) {
-      $mid = (0.5 + ($no + 0.5) * $秒) % $sum; $k = 0
+      $mid = (0.5 + $(if ($no) { $初め + ($no - 0.5) * $秒 } else { $初め / 2 })) % $sum; $k = 0
       while ($k -lt $files.Count - 1 -and $mid -ge $durs[$k]) { $mid -= $durs[$k]; $k++ }
       $no++; $seek = @(); if ($files[$k] -notmatch $isImg) { $seek = @("-ss", "$([math]::Round($mid / $遅く / 2, 2))") }
       $dt = _UBTelop $sl $no $ff $tmp 0 0 $大きさ
@@ -354,7 +354,7 @@ function 宇宙テロップ {
     $last = "x$n"; $at += $durs[$m]; $n++
   }
   $f = @(); $no = 0
-  foreach ($sl in $slides) { $st = 0.5 + $no * $秒; $no++; $f += _UBTelop $sl $no $ff $tmp $st ($st + $秒) $大きさ }
+  foreach ($sl in $slides) { $st = 0.5 + $(if ($no) { $初め + ($no - 1) * $秒 } else { 0 }); $en = $st + $(if ($no) { $秒 } else { $初め }); $no++; $f += _UBTelop $sl $no $ff $tmp $st $en $大きさ }
   Write-Host "テロップを入れています（$($slides.Count)枚・1枚 $秒 秒）…" -ForegroundColor Cyan
   $dts = "fade=t=in:st=0:d=2," + ($f -join ",") + ",format=yuv420p[vo]"; $kin = @()
   if ($kira) {
