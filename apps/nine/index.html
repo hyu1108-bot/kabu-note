@@ -190,28 +190,38 @@ function setAside(){
   document.querySelectorAll("#cards .c").forEach((d,i)=>{if(sel.has(i)){d.classList.remove("sel");d.classList.add("side")}});
   r++;waiting=true;sel=new Set();save();
   if(r>=ROUNDS.length){$("rBtn").disabled=true;setTimeout(()=>{$("bigOne").textContent="🪨 "+items[bigIdx()];go("s3")},1300);return}
-  const left=items.length-aside.length,nx=ROUNDS[r].n;
-  $("rTitle").textContent=`残りは ${left}つ です`;
-  $("rText").textContent=r===ROUNDS.length-1?`次は あとで入れる石を${nx}つ選んで、最後に1つだけ残します。`:`次は あとで入れる石を、さらに${nx}つ選びます。`;
-  $("rWait").textContent="心の準備ができたら、「次へすすむ」を押してください。";
-  $("rBtn").textContent="次へすすむ";$("rBtn").disabled=false;$("rBtn").onclick=drawRound;
+  $("rBtn").disabled=true;setTimeout(drawRound,900); // 押さなくても次の回へ進む
 }
 const bigIdx=()=>items.findIndex((_,i)=>!aside.includes(i));
 
+/* 長い言葉は2〜3行に分け、それでも入らなければ字を小さくして、石の中におさめる（y は文字のまん中） */
+const CUT={"おいしいごはん":["おいしい","ごはん"],"ひとりの時間":["ひとりの","時間"],"心のゆとり":["心の","ゆとり"],"地域・社会":["地域・","社会"]};
+const escT=t=>t.replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+function fit(x,y,t,sz,w,c="#4a3a2a",maxLines=3){
+  let best=null;
+  for(let n=1;n<=maxLines;n++){
+    const a=[...t],per=Math.ceil(a.length/n);let L=[];
+    for(let i=0;i<a.length;i+=per)L.push(a.slice(i,i+per).join(""));
+    if(n===2&&CUT[t])L=CUT[t];
+    const s=Math.min(sz,w/Math.max(...L.map(l=>[...l].length)));
+    if(!best||s>best.s+.5)best={s,L};
+  }
+  const{s,L}=best,h=s*1.15;
+  return L.map((l,i)=>`<text x="${x}" y="${(y+(i-(L.length-1)/2)*h+s*.36).toFixed(1)}" font-size="${s.toFixed(1)}" text-anchor="middle" fill="${c}" font-weight="bold">${escT(l)}</text>`).join("");
+}
 /* ツボに入れる：大きな石 → 中くらいの石(3回目) → 小石(2回目) → 砂(1回目) */
 function fillJar(){
   save();go("s4");$("legend").style.display="none";$("endBtns").style.display="none";$("revWrap").style.display="none";
   const big=items[bigIdx()],mid=order[2].map(i=>items[i]),small=order[1].map(i=>items[i]),sand=order[0].map(i=>items[i]);
-  const esc=t=>t.replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
-  const lab=(x,y,t,sz)=>`<text x="${x}" y="${y}" font-size="${sz}" text-anchor="middle" fill="#4a3a2a" font-weight="bold">${esc(t)}</text>`;
+  const esc=escT;
   $("jarBox").innerHTML=`<svg viewBox="0 0 320 380">
     <path d="M95 30h130v22c0 10 60 32 60 96v170c0 22-16 34-38 34H73c-22 0-38-12-38-34V148c0-64 60-86 60-96z" fill="#ffffff" stroke="#c9a77a" stroke-width="6"/>
-    <g class="drop" id="d0"><ellipse cx="160" cy="292" rx="88" ry="54" fill="#e9a15a"/><ellipse cx="140" cy="276" rx="40" ry="14" fill="#f4c086" opacity=".7"/>${lab(160,300,big,20)}</g>
-    <g class="drop" id="d1"><ellipse cx="96" cy="200" rx="52" ry="34" fill="#c9a07a"/>${lab(96,206,mid[0],14)}<ellipse cx="224" cy="200" rx="52" ry="34" fill="#c9a07a"/>${lab(224,206,mid[1],14)}</g>
-    <g class="drop" id="d2"><circle cx="160" cy="174" r="27" fill="#b9a690"/>${lab(160,179,small[0],12)}<circle cx="66" cy="262" r="24" fill="#b9a690"/>${lab(66,266,small[1],11)}<circle cx="254" cy="262" r="24" fill="#b9a690"/>${lab(254,266,small[2],11)}</g>
+    <g class="drop" id="d0"><ellipse cx="160" cy="292" rx="88" ry="54" fill="#e9a15a"/><ellipse cx="140" cy="276" rx="40" ry="14" fill="#f4c086" opacity=".7"/>${fit(160,293,big,20,150)}</g>
+    <g class="drop" id="d1"><ellipse cx="96" cy="200" rx="52" ry="34" fill="#c9a07a"/>${fit(96,200,mid[0],14,88)}<ellipse cx="224" cy="200" rx="52" ry="34" fill="#c9a07a"/>${fit(224,200,mid[1],14,88)}</g>
+    <g class="drop" id="d2"><circle cx="160" cy="174" r="27" fill="#b9a690"/>${fit(160,174,small[0],12,46)}<circle cx="66" cy="262" r="24" fill="#b9a690"/>${fit(66,262,small[1],11,43)}<circle cx="254" cy="262" r="24" fill="#b9a690"/>${fit(254,262,small[2],11,43)}</g>
     <g class="drop" id="d3"><path d="M50 124c36-8 74 6 110 0s74-10 110 0v16H50z" fill="#f3d9a4" opacity=".95"/>
       ${[...Array(60)].map((_,k)=>`<circle cx="${50+Math.random()*220}" cy="${140+Math.random()*208}" r="1.6" fill="#e2c07e"/>`).join("")}
-      ${lab(88,116,sand[0],12)}${lab(160,110,sand[1],12)}${lab(232,116,sand[2],12)}</g>
+      ${fit(88,108,sand[0],12,68,"#4a3a2a",2)}${fit(160,104,sand[1],12,68,"#4a3a2a",2)}${fit(232,108,sand[2],12,68,"#4a3a2a",2)}</g>
   </svg>`;
   const msgs=[`まず、大きな石「${big}」`,`次に、中くらいの石「${mid.join("」「")}」`,`すき間に、小石「${small.join("」「")}」`,`最後に、砂「${sand.join("」「")}」`];
   [0,1,2,3].forEach(k=>setTimeout(()=>{$("d"+k).classList.add("in");$("jarMsg").textContent=msgs[k]},400+k*1500));
@@ -219,24 +229,24 @@ function fillJar(){
     $("jarMsg").innerHTML="<b>9つ ぜんぶ、ツボに入りました。</b><br>大きな石を先に入れれば、ほかの大切なものも、ちゃんと入ります。";
     $("legend").innerHTML=`<div><b>大きな石</b>${esc(big)}</div><div><b>中くらいの石</b>${esc(mid.join("、"))}</div><div><b>小石</b>${esc(small.join("、"))}</div><div><b>砂</b>${esc(sand.join("、"))}</div><div style="margin-top:6px"><b>来年の一歩</b>${esc($("next").value.trim()||"（未記入）")}</div>`+[1,2,3].filter(k=>qv(k)).map(k=>`<div style="margin-top:4px"><b style="display:block">${QS[k-1]}</b>${esc(qv(k))}</div>`).join("");
     $("legend").style.display="grid";
-    showReverse(big,mid,small,sand,lab);
+    showReverse(big,mid,small,sand);
   },400+4*1500+400);
 }
 /* 逆の順番：砂 → 小石 → 中くらいの石 → 大きな石は入らない */
-function showReverse(big,mid,small,sand,lab){
+function showReverse(big,mid,small,sand){
   $("revWrap").style.display="block";
   $("revBox").innerHTML=`<svg viewBox="0 0 320 420">
     <path d="M95 70h130v22c0 10 60 32 60 96v170c0 22-16 34-38 34H73c-22 0-38-12-38-34V188c0-64 60-86 60-96z" fill="#ffffff" stroke="#c9a77a" stroke-width="6"/>
     <g class="drop" id="r0"><path d="M38 250h244v108c0 22-16 34-38 34H76c-22 0-38-12-38-34z" fill="#f3d9a4"/>
-      ${[...Array(70)].map(()=>`<circle cx="${50+Math.random()*220}" cy="${258+Math.random()*130}" r="1.6" fill="#e2c07e"/>`).join("")}${lab(160,330,"砂："+sand.join("・"),12)}</g>
-    <g class="drop" id="r1"><circle cx="90" cy="226" r="24" fill="#b9a690"/><circle cx="160" cy="222" r="24" fill="#b9a690"/><circle cx="230" cy="226" r="24" fill="#b9a690"/>${lab(90,230,small[0],11)}${lab(160,226,small[1],11)}${lab(230,230,small[2],11)}</g>
-    <g class="drop" id="r2"><ellipse cx="110" cy="150" rx="48" ry="30" fill="#c9a07a"/>${lab(110,155,mid[0],13)}<ellipse cx="212" cy="150" rx="48" ry="30" fill="#c9a07a"/>${lab(212,155,mid[1],13)}</g>
-    <g class="drop" id="r3"><ellipse cx="160" cy="44" rx="88" ry="38" class="out"/>${lab(160,50,big,18)}<text x="160" y="104" font-size="15" text-anchor="middle" fill="#c0392b" font-weight="bold">入らない……</text></g>
+      ${[...Array(70)].map(()=>`<circle cx="${50+Math.random()*220}" cy="${258+Math.random()*130}" r="1.6" fill="#e2c07e"/>`).join("")}${fit(160,326,"砂："+sand.join("・"),13,216,"#4a3a2a",2)}</g>
+    <g class="drop" id="r1">${[90,160,230].map((x,i)=>`<circle cx="${x}" cy="221" r="28" fill="#b9a690"/>${fit(x,221,small[i],12,50)}`).join("")}</g>
+    <g class="drop" id="r2">${[108,212].map((x,i)=>`<ellipse cx="${x}" cy="150" rx="48" ry="30" fill="#c9a07a"/>${fit(x,150,mid[i],14,80)}`).join("")}</g>
+    <g class="drop" id="r3"><ellipse cx="160" cy="44" rx="88" ry="38" class="out"/>${fit(160,44,big,18,150)}<text x="160" y="104" font-size="15" text-anchor="middle" fill="#c0392b" font-weight="bold">入らない……</text></g>
   </svg>`;
   const m=["まず、砂でいっぱいに","すき間がどんどん減って","中くらいの石まで入れると",`大きな石「${big}」は、もう入りません。`];
   setTimeout(()=>$("revWrap").scrollIntoView({behavior:"smooth"}),200);
   [0,1,2,3].forEach(k=>setTimeout(()=>{$("r"+k).classList.add("in");$("revMsg").textContent=m[k]},700+k*1300));
-  setTimeout(()=>{$("revMsg").innerHTML=`<b>人生は、あっという間です。</b><br>同じ9つでも、入れる順番で、大切なものが入らなくなります。<br>「${big}」を、いちばん先に。`;$("endBtns").style.display="flex"},700+4*1300+400);
+  setTimeout(()=>{$("revMsg").innerHTML=`<b>人生は、あっという間です。</b><br>同じ9つでも、入れる順番で、大切なものが入らなくなります。<br>「${escT(big)}」を、いちばん先に。`;$("endBtns").style.display="flex"},700+4*1300+400);
 }
 const qv=k=>$("q"+k).value.trim();
 const QS=["なぜ大きな石だったか","いちばん迷ったもの","いまの気持ち"];
