@@ -1,0 +1,96 @@
+# 参考：なむちゃん060を切り抜き・色ぬりし、手をふる動きを作った3本（12/30）。絵と場所は回ごとに変える。順番 nm.py→nm2.py→nm3.py→anim.py
+
+# ===== nm.py =====
+from PIL import Image, ImageDraw, ImageFilter
+import numpy as np
+from scipy import ndimage as nd
+im=Image.open('/tmp/claude-0/-home-user-kabu-note/0ae64291-6288-52ae-8690-d5ecff5f7823/images/77.webp');print(im.size,im.mode)
+if im.mode!='L':
+    r=im.convert('RGBA');b=Image.new('RGBA',r.size,'white');b.alpha_composite(r);im=b.convert('L')
+W,H=im.size;c=Image.new('L',(W+60,H+40),255);c.paste(im,(0,0))
+d=ImageDraw.Draw(c);d.rectangle((0,0,W+60,540),fill=255)
+a=np.array(c)
+print('edge rows',[ (int(g[0]),int(g[-1])) for g in np.split(np.where(a[:H,W-2]<128)[0],np.where(np.diff(np.where(a[:H,W-2]<128)[0])>1)[0]+1) if len(g)])
+np.save('a.npy',a);print((a[H-5:H]<128).sum())
+
+# ===== nm2.py =====
+from PIL import Image, ImageDraw
+import numpy as np
+from scipy import ndimage as nd
+a=np.load('a.npy');im=Image.fromarray(a);d=ImageDraw.Draw(im)
+# 紙の外に切れていた手の線をつなぐ
+P=[(1400,991),(1424,1022),(1432,1070),(1405,1143)]
+pts=[tuple(sum(c*p[k] for c,p in zip(((1-t)**3,3*t*(1-t)**2,3*t*t*(1-t),t**3),P)) for k in(0,1)) for t in np.linspace(0,1,80)]
+for x,y in pts: d.ellipse((x-5,y-5,x+5,y+5),fill=0)
+line=np.array(im).copy()
+b=im.copy();e=ImageDraw.Draw(b)
+for s in [((305,832),(324,826)),((522,1327),(535,1308)),((940,1289),(935,1265)),((1138,1223),(1170,1214)),((1352,1194),(1376,1228)),
+ ((1386,962),(1390,980)),((573,1650),(556,1638)),((589,1840),(589,1828)),((695,1840),(695,1828)),((860,1834),(860,1815)),((979,1836),(979,1812)),((995,1598),(1000,1612)),((1198,1042),(1202,1050))]: e.line(s,fill=0,width=5)
+free=np.array(b)>128
+lab,n=nd.label(free)
+sz=nd.sum(free,lab,range(n+1))
+print([(i,int(sz[i]),tuple(int(v) for v in nd.center_of_mass(lab==i))[::-1]) for i in range(1,n+1) if sz[i]>150])
+out=lab==lab[0,0]
+np.savez('l.npz',line=line,lab=lab,out=out)
+
+# ===== nm3.py =====
+from PIL import Image
+import numpy as np
+from scipy import ndimage as nd
+z=np.load('l.npz');line,lab,out=z['line'],z['lab'],z['out']
+H,W=lab.shape
+cream=np.array([250,240,220.]);pink=np.array([222,140,140.]);petal=np.array([255,236,190.]);ink=np.array([58,54,58.])
+key=np.zeros(lab.shape,int);key[lab>0]=1;key[(lab==8)|(lab==14)]=2
+sm=[i for i in range(1,lab.max()+1) if i not in(1,2,3,4,5,6,7,8,14,29,30)]
+key[np.isin(lab,sm)&(np.arange(H)[:,None]>1630)]=3
+key[out]=0
+# 線の下は近い色でうめる
+idx=nd.distance_transform_edt(key==0,return_indices=True)[1]
+fill=key[idx[0],idx[1]]
+pal=np.stack([cream]*4);col=pal[fill]
+al=(1-line/255.)[...,None]
+rgb=col*(1-al)+ink*al
+body=nd.binary_dilation(~out,iterations=1)
+dist=nd.distance_transform_edt(out)
+edge=dist>5  # ふち
+rgb=np.where((out&(dist>1.5))[...,None]&(line>200)[...,None],cream,rgb)
+alpha=np.clip(9-dist,0,1)*255
+im=Image.fromarray(np.dstack([rgb,alpha]).clip(0,255).astype('uint8'),'RGBA')
+im=im.crop(im.getbbox());im.save('namu10.png');print(im.size)
+bg=Image.open('/tmp/claude-0/-home-user-kabu-note/0ae64291-6288-52ae-8690-d5ecff5f7823/images/75.png').convert('RGBA').crop((42,31,698,400))
+bg=bg.resize((1280,720));t=im.resize((int(400*im.width/im.height),400),3);bg.alpha_composite(t,(860,300));bg.convert('RGB').save('mock.png')
+v=Image.new('RGBA',im.size,(45,60,80,255));v.alpha_composite(im);v.convert('RGB').save('chk.png')
+
+# ===== anim.py =====
+from PIL import Image, ImageDraw
+import numpy as np, math
+from concurrent.futures import ProcessPoolExecutor
+im=Image.open('なむちゃん_10.png').convert('RGBA')
+P=[(716,700),(752,678),(884,612),(885,240),(1204,240),(1204,705),(800,840),(784,822)]
+m=Image.new('L',im.size,0);ImageDraw.Draw(m).polygon(P,fill=255)
+a=np.array(im);M=np.array(m)>0
+arm=a.copy();arm[~M,3]=0;body=a.copy();body[M,3]=0
+W,H=1500,1660;ox,oy=130,H-60-1404   # 足もと＝(ox+602,H-60)
+def L(x):
+    c=Image.new('RGBA',(W,H),(250,240,220,0));c.paste(Image.fromarray(x),(ox,oy));return c
+arm,body=L(arm),L(body);piv=(ox+716,oy+705);foot=(ox+602,H-60)
+def pm(i):
+    x=np.array(i).astype(float);x[...,:3]*=x[...,3:]/255;return Image.fromarray(x.round().astype('uint8'),'RGBA')
+def fr(k):
+    t=k/30
+    w=0
+    if t<4: w=math.sin(math.pi*t/4)**.5*(6-6*math.cos(2*math.pi*t))   # 前半4秒で4回ふる
+    r=arm.rotate(-w,Image.BICUBIC,center=piv)
+    c=Image.alpha_composite(r,body)
+    s=1+.025*math.sin(2*math.pi*t/4); g=math.radians(4*math.sin(2*math.pi*t/8))
+    z=.6; cx,cy=foot; ow,oh=int(W*z),int(H*z)
+    # 出力→入力
+    co,si=math.cos(g),math.sin(g);fx,fy=cx*z,cy*z
+    A=(co/z,si/z,cx-(co*fx+si*fy)/z,-si/(z*s),co/(z*s),cy-(-si*fx+co*fy)/(z*s))
+    c.transform((ow*1,oh*1),Image.AFFINE,A,Image.BICUBIC).save(f'fr/{k:03d}.png')
+if __name__=='__main__':
+    with ProcessPoolExecutor() as e:list(e.map(fr,range(240)))
+    o=Image.new('RGB',(1800,500),(45,60,80))
+    for i,k in enumerate([0,45,60,75,180]):
+        f=Image.open(f'fr/{k:03d}.png');f=f.resize((450,498));o.paste(f,(i*360-40,0),f)
+    o.save('anim.png')
