@@ -207,8 +207,23 @@ function 素材一覧 {
 # 準備）画像を 制作\MMDD\画像 か、ダウンロード・デスクトップの「MMDD〇〇」フォルダに入れる（名前順に並ぶ。順番を決めたいときは頭に01_、02_）
 # 使い方）1. 宇宙テロップ 1229 -見本 -文 （テロップの文。1枚ごとに空行。行の頭に「小）」で小さい文字） → テロップ見本_1229.jpg で文字を確認
 #         2. 宇宙テロップ 1229          → 映像 vテロップ_1229.mp4 と 完成_1229.mp4 まで作る
-#     -試し（試し_1229.mp4 だけを作る。Filmoraの映像や完成には触らない）  -長さ 09:00:00  -秒 20（テロップ1枚の秒数）
-#     -素材 3,7,12（素材一覧の番号で選ぶ）  -遅く 2（動画を2倍ゆっくり）  -動きなし（画像を動かさない）  -完成しない（映像だけ）
+#     -試し（試し_1229.mp4 だけを作る。Filmoraの映像や完成には触らない）  -長さ 09:00:00  -秒 14（テロップ1枚の秒数）  -大きさ 140（文字。長い行は自動で小さく）  -フェード 3（画像が溶けて切りかわる秒数）
+#     -素材 3,7,12（素材一覧の番号で選ぶ）  -遅く 2（動画を2倍ゆっくり）  -キラキラ 1（金色の光の粒。0でなし・2で明るく）  -動きなし（画像を動かさない）  -完成しない（映像だけ）
+function _UBKira {
+  # 金色のキラキラの元（白黒・60秒でつなぎ目なし）。初回だけ作って 制作\_キラキラ.mp4 にためておく
+  $k = "$UBDesk\制作\_キラキラ.mp4"
+  if (Test-Path -LiteralPath $k) { return $k }
+  Write-Host "キラキラの元を作っています（初回だけ・数分）…" -ForegroundColor Cyan
+  $g = "[0:v]format=gray,geq=lum='st(0,abs(mod(sin(X*12.9898+Y*78.233)*43758.5453,1)));if(lt(ld(0),0.0011)*between(Y,12,347),st(1,ld(0)/0.0011);(90+165*mod(ld(1)*37,1))*pow(sin(PI*N*(6+floor(ld(1)*9))/1500+ld(1)*50),4),0)',scale=1920:1080:flags=bicubic,format=gray,split[a][b];[a]gblur=sigma=1.6,lut=y='min(255,val*4)',format=gray[c];[b]gblur=sigma=9,lut=y='min(255,val*14)',format=gray[d];[c][d]blend=all_mode=screen,format=gray,scroll=vertical=-0.000666667,format=gray,format=yuv420p[v]"
+  # 途中で止めても壊れたファイルが残らないよう、別名で作ってから名前を変える
+  $kt = "$UBDesk\制作\_キラキラ_作成中.mp4"
+  ffmpeg -nostdin -hide_banner -loglevel error -f lavfi -i "color=c=black:s=640x360:r=25:d=60" -filter_complex $g -map "[v]" -c:v libx264 -preset veryfast -crf 20 -y $kt
+  if ($LASTEXITCODE -ne 0) { return "" }
+  Move-Item -LiteralPath $kt $k -Force
+  return $k
+}
+# 映像にキラキラを重ねてから、テロップを入れるフィルター（入力：0=映像 1=キラキラ 2=金色）
+function _UBKiraFilter($pre, $post, $amt) { "[0:v]$pre[b];[1:v]format=gray,lut=y='min(255,val*$amt)'[m];[2:v]format=yuva420p[g];[g][m]alphamerge[sp];[b][sp]overlay=format=auto:shortest=1,$post[vo]" }
 function _UBTelop($sl, $no, $ff, $tmp, $st, $en, $size) {
   # テロップ1枚分の drawtext を返す（1行ずつ中央・クリーム色＋黒ふち。長い行は自動で小さく）。$en が 0 なら出しっぱなし（見本用）
   $big = @(); $small = @(); $res = @()
@@ -216,21 +231,28 @@ function _UBTelop($sl, $no, $ff, $tmp, $st, $en, $size) {
   $time = ""
   if ($en -gt 0) { $time = ":alpha='if(lt(t,$($st + 1)),t-$st,if(lt(t,$($en - 1)),1,$en-t))':enable='between(t,$st,$en)'" }
   $mx = ($big | ForEach-Object { $_.Length } | Measure-Object -Maximum).Maximum; if (-not $mx) { $mx = 1 }
-  $fs = [math]::Min($size, [math]::Floor(1700 / $mx)); $lh = [math]::Round($fs * 1.47); $y0 = 540 - ($big.Count * $lh) / 2; $r = 0
+  $fs = [math]::Min($size, [math]::Floor(1840 / $mx)); $lh = [math]::Round($fs * 1.4)
+  $sfs = 0; if ($small.Count) { $sx = ($small | ForEach-Object { $_.Length } | Measure-Object -Maximum).Maximum; $sfs = [math]::Min([math]::Floor($size * 0.55), [math]::Floor(1700 / $sx)) }
+  $sh = [math]::Round($sfs * 1.45); $y0 = [math]::Round(540 - ($big.Count * $lh + $small.Count * $sh) / 2); $r = 0
+  # 黒の太ふち → 同じ字を重ねる（12/29 字がつぶれると本人 → 太らせるのをやめた）
+  $bw = [math]::Round($fs * 0.08); $bt = 0
   foreach ($tx in $big) {
     $nm = "t$($no)_$r.txt"; [IO.File]::WriteAllText("$tmp\$nm", $tx, $UBEnc)
-    $res += "drawtext=fontfile='$ff':textfile='_tmp/$nm':expansion=none:fontsize=$($fs):fontcolor=0xF2DDB0:borderw=5:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh)$time"; $r++
+    $pos = "x=(w-text_w)/2:y=$($y0 + $r * $lh)$time"; $r++
+    $res += "drawtext=fontfile='$ff':textfile='_tmp/$nm':expansion=none:fontsize=$($fs):fontcolor=0xF7E3A8:borderw=$($bw):bordercolor=black:$pos"
+    $res += "drawtext=fontfile='$ff':textfile='_tmp/$nm':expansion=none:fontsize=$($fs):fontcolor=0xF7E3A8:borderw=$($bt):bordercolor=0xF7E3A8:$pos"
   }
   $q = 0
   foreach ($tx in $small) {
     $nm = "s$($no)_$q.txt"; [IO.File]::WriteAllText("$tmp\$nm", $tx, $UBEnc)
-    $sfs = [math]::Min(40, [math]::Floor(1700 / $tx.Length))
-    $res += "drawtext=fontfile='$ff':textfile='_tmp/$nm':expansion=none:fontsize=$($sfs):fontcolor=0xF2DDB0:borderw=3:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh + 30 + $q * 58)$time"; $q++
+    $pos = "x=(w-text_w)/2:y=$($y0 + $r * $lh + [math]::Round($sfs * 0.2) + $q * $sh)$time"; $q++
+    $res += "drawtext=fontfile='$ff':textfile='_tmp/$nm':expansion=none:fontsize=$($sfs):fontcolor=0xF7E3A8:borderw=$([math]::Round($sfs * 0.11)):bordercolor=black:$pos"
+    $res += "drawtext=fontfile='$ff':textfile='_tmp/$nm':expansion=none:fontsize=$($sfs):fontcolor=0xF7E3A8:borderw=1:bordercolor=0xF7E3A8:$pos"
   }
   $res -join ","
 }
 function 宇宙テロップ {
-  param([Parameter(Mandatory)][string]$日付, [string]$文 = "", [int[]]$素材 = @(), [double]$秒 = 20, [double]$遅く = 1, [string]$長さ = "03:33:33", [int]$大きさ = 68, [switch]$見本, [switch]$試し, [switch]$完成しない, [switch]$動きなし)
+  param([Parameter(Mandatory)][string]$日付, [string]$文 = "", [int[]]$素材 = @(), [double]$秒 = 14, [double]$初め = 8, [double]$フェード = 3, [double]$遅く = 1, [string]$長さ = "03:33:33", [int]$大きさ = 140, [double]$キラキラ = 1, [switch]$見本, [switch]$試し, [switch]$完成しない, [switch]$動きなし)
   $W = "$UBDesk\制作\$日付"; New-Item -ItemType Directory -Force $W | Out-Null; Set-Location $W
   $tf = "$W\テロップ_$日付.txt"
   if ($文.Trim()) { [IO.File]::WriteAllText($tf, $文.Trim(), $UBEnc); Write-Host "テロップを保存しました：テロップ_$日付.txt" -ForegroundColor Cyan }
@@ -266,18 +288,24 @@ function 宇宙テロップ {
   # 素材1つの長さ（画像＝20秒、動画＝そのまま×遅く）と、テロップが終わる時刻
   $durs = @(); foreach ($p in $files) { if ($p -match $isImg) { $durs += 20.0 } else { $durs += (_UBDur $p) * $遅く } }
   $sum = ($durs | Measure-Object -Sum).Sum
-  $tele = 0.5 + $slides.Count * $秒
-  if ($sum * 2 -lt $tele + 60) { Write-Host "画像が足りません（テロップは $tele 秒。あと $([math]::Ceiling(($tele + 60 - $sum * 2) / 40)) 枚足してください）" -ForegroundColor Red; return }
+  $tele = 0.5 + $初め + ($slides.Count - 1) * $秒
+  if ($sum -lt 60) { Write-Host "画像が足りません（合わせて60秒以上。画像1枚＝20秒なので、3枚以上入れてください）" -ForegroundColor Red; return }
+
+  $kira = ""
+  if ($キラキラ -gt 0) { $kira = _UBKira; if (-not $kira) { Write-Host "キラキラが作れませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return } }
 
   # 見本：テロップを1枚ずつ、下に来る素材の上にのせて、1枚の画像に並べる
   if ($見本) {
     $no = 0
     foreach ($sl in $slides) {
-      $mid = (0.5 + ($no + 0.5) * $秒) % $sum; $k = 0
+      $mid = (0.5 + $(if ($no) { $初め + ($no - 0.5) * $秒 } else { $初め / 2 })) % $sum; $k = 0
       while ($k -lt $files.Count - 1 -and $mid -ge $durs[$k]) { $mid -= $durs[$k]; $k++ }
-      $no++; $seek = @(); if ($files[$k] -notmatch $isImg) { $seek = @("-ss", "$([math]::Round($mid / $遅く, 2))") }
+      $no++; $seek = @(); if ($files[$k] -notmatch $isImg) { $seek = @("-ss", "$([math]::Round($mid / $遅く / 2, 2))") }
       $dt = _UBTelop $sl $no $ff $tmp 0 0 $大きさ
-      ffmpeg -nostdin -hide_banner -loglevel error @seek -i $files[$k] -frames:v 1 -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,$dt,scale=960:540,pad=976:556:8:8:color=white,format=yuvj420p" -q:v 2 -y ("$tmp\m{0:D3}.jpg" -f $no)
+      $pre = "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,setsar=1"; $post = "$dt,scale=960:540,pad=976:556:8:8:color=white,format=yuvj420p"
+      if ($kira) { $kin = @("-ss", "$($no * 5)", "-i", $kira, "-f", "lavfi", "-i", "color=c=0xFFF0B0:s=1920x1080:r=25:d=1"); $va = @("-filter_complex", (_UBKiraFilter $pre $post $キラキラ), "-map", "[vo]") }
+      else { $kin = @(); $va = @("-vf", "$pre,$post") }
+      ffmpeg -nostdin -hide_banner -loglevel error @seek -i $files[$k] @kin @va -frames:v 1 -q:v 2 -y ("$tmp\m{0:D3}.jpg" -f $no)
       if (-not (Test-Path -LiteralPath ("$tmp\m{0:D3}.jpg" -f $no))) { Write-Host "$no 枚目の見本が作れませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return }
     }
     $rows = [math]::Ceiling($slides.Count / 3)
@@ -296,34 +324,48 @@ function 宇宙テロップ {
     if ($free -lt $need) { Write-Host "パソコンの空きが足りません（空き $free GB・必要 約 $need GB）" -ForegroundColor Red; return }
   }
   if (Test-Path -LiteralPath "$W\$outv") { try { Remove-Item -LiteralPath "$W\$outv" -ErrorAction Stop } catch { Write-Host "$outv が再生中などで開いています。閉じてからもう一度どうぞ" -ForegroundColor Red; return } }
-  # 1) 素材を 1920x1080・25fps にそろえる
+  # 1) 素材を 1920x1080・25fps にそろえる（次の素材に溶けこむ分 $フェード 秒だけ長く作る）
   $parts = @(); $k = 0
   foreach ($src in $files) {
-    $k++; $o = "$tmp\{0:D3}.mp4" -f $k
+    $o = "$tmp\{0:D3}.mp4" -f ($k + 1); $need2 = [math]::Round($durs[$k] + $フェード, 3); $k++
     Write-Host "素材 $k / $($files.Count) を準備中：$(Split-Path $src -Leaf)" -ForegroundColor Cyan
     if ($src -match $isImg) {
-      # 画像は20秒。ゆっくり寄っていく動き（約15%）＋前後1秒フェード
-      $lp = @(); $mv = "scale=3840:2160,zoompan=z='min(1+0.0003*on,1.15)':d=500:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080:fps=25"
-      if ($動きなし) { $mv = "fps=25"; $lp = @("-loop", "1", "-t", "20") }
-      ffmpeg -nostdin -hide_banner -loglevel error @lp -i $src -an -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,$mv,setsar=1,format=yuv420p,fade=t=in:st=0:d=1,fade=t=out:st=19:d=1" -t 20 -c:v libx264 -b:v 8000k -preset fast -y $o
+      # ゆっくり寄っていく動き（約15%）
+      $lp = @(); $mv = "scale=3840:2160,zoompan=z='min(1+0.00026*on,1.18)':d=$([math]::Ceiling($need2 * 25)):x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1920x1080:fps=25"
+      if ($動きなし) { $mv = "fps=25"; $lp = @("-loop", "1", "-t", "$need2") }
+      ffmpeg -nostdin -hide_banner -loglevel error @lp -i $src -an -vf "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,$mv,setsar=1,format=yuv420p" -t $need2 -c:v libx264 -b:v 8000k -preset fast -y $o
     } else {
-      ffmpeg -nostdin -hide_banner -loglevel error -i $src -an -vf "setpts=$遅く*PTS,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=25,setsar=1,format=yuv420p" -c:v libx264 -b:v 8000k -preset fast -y $o
+      # 動画は溶けこむ分だけ少しゆっくり再生する。足りないときは最後のコマで止める
+      $rate = [math]::Round($遅く * $need2 / $durs[$k - 1], 4)
+      ffmpeg -nostdin -hide_banner -loglevel error -i $src -an -vf "setpts=$rate*(PTS-STARTPTS),scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps=25,setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=5" -t $need2 -c:v libx264 -b:v 8000k -preset fast -y $o
     }
     if (-not (Test-Path -LiteralPath $o)) { Write-Host "この素材が読めませんでした：$src" -ForegroundColor Red; return }
     $parts += $o
   }
-  # 素材を2回つなぐ（テロップの下の素材もループ部分に入るように）
-  $l = @(); foreach ($p in ($parts + $parts)) { $l += "file '$(Split-Path $p -Leaf)'" }
-  [IO.File]::WriteAllLines("$tmp\list.txt", $l, $UBEnc)
-  ffmpeg -nostdin -hide_banner -loglevel error -f concat -safe 0 -i "_tmp/list.txt" -c copy -y "_tmp/base.mp4"
-  # 2) テロップを入れる
+  # 2) 素材を順番に溶けこませながら、テロップの終わり＋素材1周ぶんつなぐ
+  #    （全体の長さ＝くり返しの頭＋1周。くり返しのつなぎ目で背景がずれない）
+  $ip = [int]([math]::Ceiling($tele) + 2); $total = [math]::Round($ip + $sum, 3)
+  $vin = @(); $fc = ""; $at = 0.0; $n = 0; $last = ""
+  while ($at -lt $total + 0.1) {
+    $m = $n % $parts.Count; $vin += @("-i", "_tmp/$(Split-Path $parts[$m] -Leaf)")
+    if ($n -eq 0) { $fc = "[0:v]settb=AVTB,setpts=PTS-STARTPTS[x0];" }
+    elseif ($フェード -gt 0) { $fc += "[$($n):v]settb=AVTB,setpts=PTS-STARTPTS[c$n];[$last][c$n]xfade=transition=fade:duration=$($フェード):offset=$([math]::Round($at, 3))[x$n];" }
+    else { $fc += "[$($n):v]settb=AVTB,setpts=PTS-STARTPTS[c$n];[$last][c$n]concat=n=2:v=1:a=0[x$n];" }
+    $last = "x$n"; $at += $durs[$m]; $n++
+  }
   $f = @(); $no = 0
-  foreach ($sl in $slides) { $st = 0.5 + $no * $秒; $no++; $f += _UBTelop $sl $no $ff $tmp $st ($st + $秒) $大きさ }
+  foreach ($sl in $slides) { $st = 0.5 + $(if ($no) { $初め + ($no - 1) * $秒 } else { 0 }); $en = $st + $(if ($no) { $秒 } else { $初め }); $no++; $f += _UBTelop $sl $no $ff $tmp $st $en $大きさ }
   Write-Host "テロップを入れています（$($slides.Count)枚・1枚 $秒 秒）…" -ForegroundColor Cyan
-  ffmpeg -nostdin -hide_banner -loglevel error -stats -i "_tmp/base.mp4" -vf ($f -join ",") -c:v libx264 -profile:v high -level 4.1 -b:v 5000k -preset fast -an -y $outv
+  $dts = "fade=t=in:st=0:d=2," + ($f -join ",") + ",format=yuv420p[vo]"; $kin = @()
+  if ($kira) {
+    $kin = @("-stream_loop", "-1", "-i", $kira, "-f", "lavfi", "-i", "color=c=0xFFF0B0:s=1920x1080:r=25")
+    $fc += "[$($n):v]format=gray,lut=y='min(255,val*$キラキラ)'[km];[$($n + 1):v]format=yuva420p[kg];[kg][km]alphamerge[sp];[$last][sp]overlay=format=auto:shortest=1,$dts"
+  } else { $fc += "[$last]$dts" }
+  [IO.File]::WriteAllText("$tmp\filter.txt", $fc, $UBEnc)
+  # くり返しの頭（$ip 秒）にキーフレームを置く
+  ffmpeg -nostdin -hide_banner -loglevel error -stats @vin @kin "-/filter_complex" "_tmp/filter.txt" -map "[vo]" -t $total -force_key_frames "$ip" -c:v libx264 -profile:v high -level 4.1 -b:v 5000k -preset fast -an -y $outv
   if (-not (Test-Path -LiteralPath "$W\$outv")) { Write-Host "テロップ入りの映像が作れませんでした（上の赤い文字を送ってください）" -ForegroundColor Red; return }
   Remove-Item "$tmp\*" -ErrorAction SilentlyContinue
-  $ip = [math]::Ceiling($tele) + 2
   Write-Host "できました：$outv（テロップ終了 $tele 秒）" -ForegroundColor Green
   if ($試し) { Write-Host "これは見くらべ用です。アップしないでください" -ForegroundColor Yellow; return }
   if ($完成しない) { "次：宇宙完成 $日付 $ip -映像 $outv"; return }
