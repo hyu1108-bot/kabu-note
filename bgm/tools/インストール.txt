@@ -416,7 +416,7 @@ function 宇宙ショート {
     $big = @(); $small = @()
     foreach ($ln in ($sl -split "\n")) { if ($ln -match '^小）(.+)$') { $small += $matches[1] } elseif ($ln.Trim()) { $big += $ln.Trim() } }
     $mx = ($big | % { $_.Length } | Measure-Object -Maximum).Maximum; if (-not $mx) { $mx = 1 }
-    $fs = [math]::Min($大きさ, [math]::Floor(1040 / $mx)); $lh = [math]::Round($fs * 1.4)
+    $fs = [math]::Min($大きさ, [math]::Floor(840 / $mx)); $lh = [math]::Round($fs * 1.4)
     $y0 = 900 - ($big.Count * $lh) / 2
     $r = 0
     foreach ($tx in $big) {
@@ -427,7 +427,7 @@ function 宇宙ショート {
     }
     foreach ($tx in $small) {
       $j++; [IO.File]::WriteAllText("$tmp\t$j.txt", $tx, $UBEnc)
-      $sfs = [math]::Min(52, [math]::Floor(980 / [math]::Max(1, $tx.Length)))
+      $sfs = [math]::Min(52, [math]::Floor(840 / [math]::Max(1, $tx.Length)))
       $f += "drawtext=fontfile='$ff':textfile='_tmp_s/t$j.txt':fontsize=$($sfs):fontcolor=$($色):borderw=4:bordercolor=black:x=(w-text_w)/2:y=$($y0 + $r * $lh + 30):alpha='$a':enable='between(t,$S,$E)'"
       $r++
     }
